@@ -73,6 +73,8 @@ PLAY_AREA_RADIUS = 150
 # TOUCHSLIDE_ANGLE_SEP = math.radians(36)
 const_settings = {
     "note_speed": 1.5,
+    "ddr": False,
+    "reference_bpm": 120.0,
     "touch_base_separation": 15,
     "touch_hold_arc_steps": 32,
     "slide_step_distance": 20.0,
@@ -89,6 +91,9 @@ const_settings = {
     "touchslide_angle_sep": math.radians(36)
 }
 const_settings['time_from_spawn_to_ring'] = 1 / const_settings['note_speed']
+# Approach distance is measured in beats at the reference tempo, so the
+# wall-clock lead time scales inversely with the chart's current BPM.
+const_settings['beats_from_spawn_to_ring'] = const_settings['time_from_spawn_to_ring'] * const_settings['reference_bpm'] / 60.0
 CENTER = (HRES, HRES)
 # CENTER = (0,0)
 # PLAY_AREA_RADIUS = 1
@@ -131,8 +136,55 @@ def draw_sensors(memory, batch, thickness=1):
             )
 
 
+class TempoMap:
+    """Piecewise-constant tempo from chart.timing_changes.
+
+    Beats accumulate at tempo/60 per second, so a note's approach progress
+    (measured in beats) automatically speeds up / slows down when the BPM
+    changes mid-flight, while still arriving exactly at its hit time.
+    """
+
+    def __init__(self, timing_changes, reference_bpm: float = 120.0):
+        changes = sorted(timing_changes or [], key=lambda tc: tc.time)
+        self.times = [float(tc.time) for tc in changes]
+        self.tempos = [float(tc.tempo) for tc in changes]
+        self.reference_bpm = float(reference_bpm) if reference_bpm else 120.0
+        # Cumulative beats (in reference-tempo seconds) at each change.
+        self._warped_at_change = []
+        warped = 0.0
+        for i, t in enumerate(self.times):
+            if i > 0:
+                warped += (t - self.times[i - 1]) * self.tempos[i - 1] / self.reference_bpm
+            self._warped_at_change.append(warped)
+
+    def warp(self, time: float) -> float:
+        """Map wall-clock seconds to reference-tempo seconds (beats * 60/ref_bpm)."""
+        if not self.times:
+            return float(time)
+        idx = bisect.bisect_right(self.times, time) - 1
+        if idx < 0:
+            # Before the first change: extrapolate with the first tempo.
+            return self._warped_at_change[0] + (time - self.times[0]) * self.tempos[0] / self.reference_bpm
+        return self._warped_at_change[idx] + (time - self.times[idx]) * self.tempos[idx] / self.reference_bpm
+
+    def unwarp(self, warped_time: float) -> float:
+        """Inverse of warp(): reference-tempo seconds -> wall-clock seconds."""
+        if not self.times:
+            return float(warped_time)
+        idx = bisect.bisect_right(self._warped_at_change, warped_time) - 1
+        if idx < 0:
+            return self.times[0] + (warped_time - self._warped_at_change[0]) * self.reference_bpm / self.tempos[0]
+        return self.times[idx] + (warped_time - self._warped_at_change[idx]) * self.reference_bpm / self.tempos[idx]
+
+    def bpm_at(self, time: float) -> float:
+        if not self.times:
+            return self.reference_bpm
+        idx = bisect.bisect_right(self.times, time) - 1
+        return self.tempos[max(idx, 0)]
+
+
 def get_note_visual_state(time: float, hit_time: float, goal_pos: tuple[float, float], visible_until: float, keep_at_center_before_spawn: bool = False,
-                          time_to_spawn=None, circle_rad=None, grow_percent=None, lurch=None):
+                          time_to_spawn=None, circle_rad=None, grow_percent=None, lurch=None, tempo_map=None):
     if time_to_spawn is None:
         time_to_spawn = const_settings['time_from_spawn_to_ring']
     if circle_rad is None:
@@ -141,6 +193,12 @@ def get_note_visual_state(time: float, hit_time: float, goal_pos: tuple[float, f
         grow_percent = const_settings['grow_percentage']
     if lurch is None:
         lurch = const_settings['note_lurch']
+    if tempo_map is not None:
+        # Measure the approach in warped (beat) time so BPM changes
+        # mid-flight change the note's speed.
+        time = tempo_map.warp(time)
+        hit_time = tempo_map.warp(hit_time)
+        visible_until = tempo_map.warp(visible_until)
     spawn_time = hit_time - time_to_spawn
     if time > visible_until:
         return None
@@ -304,6 +362,14 @@ def render(time, chart: Chart, overrides=None):
     settings = const_settings.copy()
     settings.update(overrides)
     settings['time_from_spawn_to_ring'] = 1 / settings['note_speed']
+    settings['beats_from_spawn_to_ring'] = settings['time_from_spawn_to_ring'] * settings['reference_bpm'] / 60.0
+    # "ddr": scale note approach speed by BPM (tempo map). When off, an
+    # empty TempoMap is the identity, i.e. the original fixed lead time.
+    if settings.get('ddr'):
+        tempo_map = TempoMap(getattr(chart, 'timing_changes', None), reference_bpm=settings['reference_bpm'])
+    else:
+        tempo_map = TempoMap(None, reference_bpm=settings['reference_bpm'])
+    warped_time = tempo_map.warp(time)
     window.switch_to()
     window.clear()
     batch = pyglet.graphics.Batch()
@@ -314,7 +380,10 @@ def render(time, chart: Chart, overrides=None):
     draw_sensors(memory, batch, thickness=settings['sensor_thickness'])
     for g_pos in GOAL_POSITIONS:
         memory.append(pyglet.shapes.Circle(g_pos[0], g_pos[1], 5, color=(255, 255, 255, 255), batch=batch))
-    end_idx = bisect.bisect_right(chart_times, time + settings['time_from_spawn_to_ring'])
+    # Notes can spawn earlier than the nominal lead time when the BPM drops
+    # mid-flight, so scan a generous window and let the warped-time checks
+    # in get_note_visual_state / below decide visibility.
+    end_idx = bisect.bisect_right(chart_times, tempo_map.unwarp(warped_time + settings['time_from_spawn_to_ring']))
     for noteset in chart_list[:end_idx]:
         for note in noteset:
             hold_end_time = noteset.time + note.length
@@ -331,7 +400,7 @@ def render(time, chart: Chart, overrides=None):
                 print(note)
             if (note.type == 1 or ((note.type == 2 or note.type == 3) and note.location.group != 0)) and (time <= (noteset.time + note.length)): #touch
                 tloc = get_touch_note_loc(note)
-                time_to_goal = noteset.time - time
+                time_to_goal = tempo_map.warp(noteset.time) - warped_time
                 tpercent = 1-(time_to_goal / settings['time_from_spawn_to_ring'])
                 percent = (max(tpercent - 0.5, 0)*2) ** 2
                 if percent > 1:
@@ -467,8 +536,8 @@ def render(time, chart: Chart, overrides=None):
                     
                 
             if (note.type == 2 or (note.length > 0)) and note.location.group == 0 and not DO_TOUCH_SLIDE_EXCEPTION : #hold
-                start_state = get_note_visual_state(time, noteset.time, g_pos, hold_end_time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'])
-                end_state = get_note_visual_state(time, hold_end_time, g_pos, hold_end_time, keep_at_center_before_spawn=True, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'])
+                start_state = get_note_visual_state(time, noteset.time, g_pos, hold_end_time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'], tempo_map=tempo_map)
+                end_state = get_note_visual_state(time, hold_end_time, g_pos, hold_end_time, keep_at_center_before_spawn=True, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'], tempo_map=tempo_map)
                 if start_state is None or end_state is None:
                     
                     continue
@@ -491,7 +560,7 @@ def render(time, chart: Chart, overrides=None):
                     memory.append(pyglet.shapes.Circle(start_pos[0], start_pos[1], start_radius, color=(0,0,0,255), batch=batch))
                     # arc
                     memory.append(pyglet.shapes.Arc(start_pos[0], start_pos[1], start_radius, color=color, batch=batch, thickness=settings['circle_radius']/4))
-                should_render_end_circle = hold_end_time - time < settings['time_from_spawn_to_ring']
+                should_render_end_circle = tempo_map.warp(hold_end_time) - warped_time < settings['time_from_spawn_to_ring']
                 if should_render_end_circle:
                     if color != COLORS['mine']:
                         memory.append(pyglet.shapes.Circle(end_pos[0], end_pos[1], end_radius, color=color, batch=batch))
@@ -501,7 +570,7 @@ def render(time, chart: Chart, overrides=None):
                         memory.append(pyglet.shapes.Arc(end_pos[0], end_pos[1], end_radius, color=color, batch=batch, thickness=settings['circle_radius']/4))
                 #continue
             if note.type == 3 or len(note.slide_path) > 0: #slide
-                note_state = get_note_visual_state(time, noteset.time, g_pos, hold_end_time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'])
+                note_state = get_note_visual_state(time, noteset.time, g_pos, hold_end_time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'], tempo_map=tempo_map)
                 if note_state is not None and time < noteset.time and not DO_TOUCH_SLIDE_EXCEPTION:
                     pos, radius = note_state
                     if color != COLORS['mine']:
@@ -527,7 +596,7 @@ def render(time, chart: Chart, overrides=None):
                         passed_t = _clamp01((elapsed_since_hit - slide_path.delay) / slide_path.duration)
                     if passed_t >= 1.0:
                         continue
-                    percentage_of_way_to_ring = min(((1 + elapsed_since_hit)/2) / settings['time_from_spawn_to_ring'], 1.0)
+                    percentage_of_way_to_ring = min(((1 + (tempo_map.warp(time) - tempo_map.warp(noteset.time)))/2) / settings['time_from_spawn_to_ring'], 1.0)
                     step_size = _get_slide_step_size(total_length, slidestep=settings['slide_step_distance'])
                     arrow_t = max(0.0, step_size)
                     while arrow_t <= 1.0 + 1e-6:
@@ -592,7 +661,7 @@ def render(time, chart: Chart, overrides=None):
                         ))
                 continue
 
-            note_state = get_note_visual_state(time, noteset.time, g_pos, noteset.time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'])
+            note_state = get_note_visual_state(time, noteset.time, g_pos, noteset.time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'], tempo_map=tempo_map)
             if note_state is None:
                 continue
             pos, radius = note_state
@@ -615,7 +684,7 @@ FPS = 30
 
 def main(chtxt, overrides=None):
     Path('.generating.lock').touch()
-    data = r"&inote_6=(120){4}," + chtxt + ",(120){4},E"
+    data = r"&inote_6=(120){4}," + chtxt + ",(120){4},,E"
     test_chart = wrapper.deserialize(data, chart_key=6, convert_to_obj=True)
 
     if not isinstance(test_chart, Chart):
