@@ -112,7 +112,7 @@ def get_touch_note_loc(note):
 
 GOAL_POSITIONS = GOAL_POSITIONS[::-1]
 GOAL_POSITIONS = GOAL_POSITIONS[6:] + GOAL_POSITIONS[:6]
-    
+
 
 def draw_sensors(memory, batch, thickness=1):
     if thickness <= 0:
@@ -331,26 +331,39 @@ def _get_slide_step_size(total_length: float, slidestep=None) -> float:
         return 1.0
     return min(1.0, slidestep / total_length)
 
-
+SLIDE_VARIANT_TABLE = {
+    "slide" : "slide/slide.png",
+    "break" : "slide/slide_break.png",
+    "each" : "slide/slide_each.png"
+}
 def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, color="slide", alpha=1.0, arrow_thickness=None, arrow_len=None):
-    if arrow_thickness is None:
-        arrow_thickness = const_settings['slide_arrow_thick']
-    if arrow_len is None:
-        arrow_len = const_settings['slide_arrow_len']
-    tip = trig.vec_add(pos, trig.vec_mul((math.cos(rot), math.sin(rot)), arrow_len))
-    left = trig.vec_add(pos, trig.vec_mul((math.cos(rot + math.pi * 0.75), math.sin(rot + math.pi * 0.75)), arrow_thickness))
-    right = trig.vec_add(pos, trig.vec_mul((math.cos(rot - math.pi * 0.75), math.sin(rot - math.pi * 0.75)), arrow_thickness))
+    # if arrow_thickness is None:
+    #     arrow_thickness = const_settings['slide_arrow_thick']
+    # if arrow_len is None:
+    #     arrow_len = const_settings['slide_arrow_len']
+    # tip = trig.vec_add(pos, trig.vec_mul((math.cos(rot), math.sin(rot)), arrow_len))
+    # left = trig.vec_add(pos, trig.vec_mul((math.cos(rot + math.pi * 0.75), math.sin(rot + math.pi * 0.75)), arrow_thickness))
+    # right = trig.vec_add(pos, trig.vec_mul((math.cos(rot - math.pi * 0.75), math.sin(rot - math.pi * 0.75)), arrow_thickness))
+    slide_img = pyglet.image.load(SLIDE_VARIANT_TABLE[color])
+    slide_img.anchor_x = slide_img.width // 2
+    slide_img.anchor_y = slide_img.height // 2
+
+    slide = pyglet.sprite.Sprite(slide_img, x=pos[0], y= pos[1], batch=batch)
+    slide.rotation = -math.degrees(rot)-180
+    slide.opacity = int(alpha * 255)
+    slide.scale = 0.35 #magic number
     memory.append(
-        pyglet.shapes.Triangle(
-            tip[0],
-            tip[1],
-            left[0],
-            left[1],
-            right[0],
-            right[1],
-            color=set_alpha_color(COLORS[color], alpha),
-            batch=batch,
-        )
+        # pyglet.shapes.Triangle(
+        #     tip[0],
+        #     tip[1],
+        #     left[0],
+        #     left[1],
+        #     right[0],
+        #     right[1],
+        #     color=set_alpha_color(COLORS[color], alpha),
+        #     batch=batch,
+        # )
+        slide
     )
 def render(time, chart: Chart, overrides=None):
     if TESTING:
@@ -701,8 +714,9 @@ def main(chtxt, overrides=None):
     imageio.mimwrite('output.mp4', npimgs, fps=FPS) # type: ignore
     Path('.generating.lock').unlink()
     return "output.mp4"
-TX = ",4h[4:1]pp5b[4:1],,"
-# TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
+# TX = ",4h[4:1]pp5b[4:1],,"
+# TX = "1pp1[8:1],1pp2[8:1],1pp3[8:1],1pp4[8:1],1pp5[8:1],1pp6[8:1],1pp7[8:1],1pp8[8:1]"
+TX = "1,2,3,45,6b,7b,8,1h[8:1],2h[8:1],3h[8:1],4h[8:1]/5h[8:1],6bh[8:1],7h[8:1]b,8h[8:1],1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8bw4[8:1]b"
 if TESTING:
     main(TX)
     exit()
