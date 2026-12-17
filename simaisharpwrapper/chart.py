@@ -64,6 +64,9 @@ class Slide_Segment:
         self.vertices = vertices
         self.slide_type = slide_type
 
+    def __repr__(self):
+        return f"Slide_Segment(vertices={self.vertices}, slide_type={self.slide_type})"
+
 class Slide_Path:
     def __init__(self, start_location: Location, segments: List[Slide_Segment], delay: float, duration: float, type: int):
         self.start_location = start_location
@@ -71,6 +74,9 @@ class Slide_Path:
         self.delay = delay
         self.duration = duration
         self.type = type
+
+    def __repr__(self):
+        return f"Slide_Path(start_location={self.start_location}, segments={self.segments}, delay={self.delay}, duration={self.duration}, type={self.type})"
 
 class Note:
     def __init__(self, location: Location, appearance: int, type: int, length: Optional[float], slide_morph: int, slide_path: List[Slide_Path], style: int):
@@ -90,6 +96,9 @@ class TimingChange:
         self.tempo = tempo
         self.subdivisions = subdivisions
 
+    def __repr__(self):
+        return f"TimingChange(time={self.time}, tempo={self.tempo}, subdivisions={self.subdivisions})"
+
 class NoteCollection:
     def __init__(self, time: float, each_style: int, notes: List[Note]):
         self.time = time
@@ -105,6 +114,9 @@ class NoteCollection:
     
     def __getitem__(self, index):
         return self.notes[index]
+    
+    def __repr__(self):
+        return f"NoteCollection(time={self.time}, each_style={self.each_style}, is_each={self.is_each}, notes={self.notes})"
         
 class Chart:
     def __init__(self, finish_timing: float, note_collection: List[NoteCollection], timing_changes: List[TimingChange]):
@@ -120,6 +132,9 @@ class Chart:
     
     def __getitem__(self, index):
         return self.note_collection[index]
+    
+    def __repr__(self):
+        return f"Chart(finish_timing={self.finish_timing}, timing_changes={self.timing_changes}, note_collection={self.note_collection})"
 
 def convert(data: dict) -> Chart:
     timing_changes = []

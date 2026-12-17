@@ -339,6 +339,7 @@ SLIDE_VARIANT_TABLE = {
     "break" : slide_break_img,
     "each" : slide_each_img
 }
+
 def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, color="slide", alpha=1.0, arrow_thickness=None, arrow_len=None):
     slide_current_img = SLIDE_VARIANT_TABLE[color]
     slide_current_img.anchor_x = slide_current_img.width // 2
@@ -348,9 +349,37 @@ def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, co
     slide.rotation = -math.degrees(rot)-180
     slide.opacity = int(alpha * 255)
     slide.scale = 0.35 #magic number
-    memory.append(
-        slide
-    )
+    memory.append(slide)
+
+star_img = pyglet.image.load("slide/star.png")
+star_each_img = pyglet.image.load("slide/star_each.png")
+star_break_img = pyglet.image.load("slide/star_break.png")
+STAR_VARIANT_TABLE = {
+    "slide" : star_img,
+    "break" : star_break_img,
+    "each" : star_each_img
+}
+def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], index=0, scale=1.0):
+    key = next((k for k, v in COLORS.items() if v == color), None) #convert color tuple to color cname
+    star_current_img = STAR_VARIANT_TABLE[key] if key in STAR_VARIANT_TABLE else star_img
+    star_current_img.anchor_x = star_current_img.width // 2
+    star_current_img.anchor_y = star_current_img.height // 2
+
+    star = pyglet.sprite.Sprite(star_current_img, x=pos[0], y= pos[1], batch=batch)
+    star.rotation = 22.5 + index * 45
+    star.scale = 0.35*scale #magic number
+    memory.append(star)
+
+def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", rot=0, scale=1.0):
+    star_current_img = STAR_VARIANT_TABLE[color]
+    star_current_img.anchor_x = star_current_img.width // 2
+    star_current_img.anchor_y = star_current_img.height // 2
+
+    star = pyglet.sprite.Sprite(star_current_img, x=pos[0], y= pos[1], batch=batch)
+    star.rotation = -math.degrees(rot)-180-22.5
+    star.scale = 0.35*scale #magic number
+    memory.append(star)
+
 def render(time, chart: Chart, overrides=None):
     if TESTING:
         global window
@@ -404,7 +433,7 @@ def render(time, chart: Chart, overrides=None):
                 percent = (max(tpercent - 0.5, 0)*2) ** 2
                 if percent > 1:
                     percent = 1
-                if note.length > 0:
+                if note.length > 0: #touch hold
                     # Calculate hold progress for fill circle
                     hold_duration = hold_end_time - noteset.time
                     hold_progress = max(0, min(1, (time - noteset.time) / hold_duration)) if hold_duration > 0 else 0
@@ -434,7 +463,7 @@ def render(time, chart: Chart, overrides=None):
                                 )
                             )
                     
-                if len(note.slide_path) == 0:
+                if len(note.slide_path) == 0: #normal touch
                     for edge_idx in range(4):
                         if note.length > 0:
                             color = hue_rotate((255, 128, 128), edge_idx * 90) #type: ignore
@@ -484,7 +513,7 @@ def render(time, chart: Chart, overrides=None):
                             )
                         )
                     continue 
-                else:
+                else: #touch slide
                     # print("slide touch", note.slide_path)
                     DO_TOUCH_SLIDE_EXCEPTION = True
                     for edge_idx in range(5): # pentagon
@@ -573,7 +602,7 @@ def render(time, chart: Chart, overrides=None):
                 if note_state is not None and time < noteset.time and not DO_TOUCH_SLIDE_EXCEPTION:
                     pos, radius = note_state
                     if color != COLORS['mine']:
-                        memory.append(pyglet.shapes.Circle(pos[0], pos[1], radius, color=color, batch=batch))
+                        _draw_star(memory, batch, pos, color=color, index=note.location.index, scale=radius/settings['circle_radius'])
                     else:
                         memory.append(pyglet.shapes.Circle(pos[0], pos[1], radius, color=(0,0,0,255), batch=batch))
                         # arc
@@ -615,20 +644,14 @@ def render(time, chart: Chart, overrides=None):
                     if elapsed_since_hit >= 0:
                         sample = _sample_slide_path(segment_data, total_length, passed_t)
                         if sample is not None:
-                            for sample_pos, _ in sample:
+                            for sample_pos, sample_rot in sample:
                                 world_pos = trig.vec_add(sample_pos, CENTER)
                                 cname = "slide"
                                 if slide_path.type == 4:
                                     cname = "break"
-                                memory.append(
-                                    pyglet.shapes.Circle(
-                                        world_pos[0],
-                                        world_pos[1],
-                                        settings['circle_radius'],
-                                        color=COLORS[cname],
-                                        batch=batch,
-                                    )
-                                )
+                                scale = _clamp01(elapsed_since_hit / slide_path.delay) * 1.5
+                                _draw_tracer_star(memory, batch, world_pos, color=cname, rot=sample_rot, scale=scale)
+
                     if slide_path.segments[-1].slide_type == 11: #fan
                         current_slide = math.ceil(passed_t * len(slide_path.segments)) - 1
                         fanprog = _clamp01((passed_t * len(slide_path.segments)) - (len(slide_path.segments) - 1))
@@ -701,8 +724,9 @@ def main(chtxt, overrides=None):
     Path('.generating.lock').unlink()
     return "output.mp4"
 # TX = ",4h[4:1]pp5b[4:1],,"
-# TX = "1pp1[8:1],1pp2[8:1],1pp3[8:1],1pp4[8:1],1pp5[8:1],1pp6[8:1],1pp7[8:1],1pp8[8:1]"
-TX = "1,2,3,45,6b,7b,8,1h[8:1],2h[8:1],3h[8:1],4h[8:1]/5h[8:1],6bh[8:1],7h[8:1]b,8h[8:1],1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8bw4[8:1]b"
+# TX = "1pp1[8:1],1pp2[8:1],1pp3[8:1],1pp4[8:1],1pp5[8:1],1pp6[8:1],1pp7[8:1],1pp8[1:1]"
+TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8bw4[8:1]b"
+# TX = "B1,B2,B3,B4/B5,B6,B7,B8"
 if TESTING:
     main(TX)
     exit()
