@@ -332,95 +332,67 @@ def _get_slide_step_size(total_length: float, slidestep=None) -> float:
         return 1.0
     return min(1.0, slidestep / total_length)
 
-slide_img = pyglet.image.load("slide/slide.png")
-slide_each_img = pyglet.image.load("slide/slide_each.png")
-slide_break_img = pyglet.image.load("slide/slide_break.png")
-SLIDE_VARIANT_TABLE = {
-    "slide" : slide_img,
-    "break" : slide_break_img,
-    "each" : slide_each_img
-}
+SLIDE={"slide" : pyglet.image.load("slide/slide.png"),
+    "each" : pyglet.image.load("slide/slide_each.png"),
+    "break" : pyglet.image.load("slide/slide_break.png")}
+for _, i in SLIDE.items():
+    i.anchor_x = i.width // 2
+    i.anchor_y = i.height // 2
 
 def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, color="slide", alpha=1.0):
-    slide_current_img = SLIDE_VARIANT_TABLE[color]
-    slide_current_img.anchor_x = slide_current_img.width // 2
-    slide_current_img.anchor_y = slide_current_img.height // 2
-
-    slide = pyglet.sprite.Sprite(slide_current_img, x=pos[0], y= pos[1], batch=batch)
+    slide = pyglet.sprite.Sprite(SLIDE[color], x=pos[0], y= pos[1], batch=batch)
     slide.rotation = -math.degrees(rot)-180
     slide.opacity = int(alpha * 255)
     slide.scale = const_settings["sprite_scale"]
     memory.append(slide)
 
-star_img = pyglet.image.load("slide/star.png")
-star_each_img = pyglet.image.load("slide/star_each.png")
-star_break_img = pyglet.image.load("slide/star_break.png")
-STAR_VARIANT_TABLE = {
-    "slide" : star_img,
-    "break" : star_break_img,
-    "each" : star_each_img
-}
+STAR={"slide" : pyglet.image.load("slide/star.png"),
+    "each" : pyglet.image.load("slide/star_each.png"),
+    "break" : pyglet.image.load("slide/star_break.png")}
+for _, i in STAR.items():
+    i.anchor_x = i.width // 2
+    i.anchor_y = i.height // 2
 
 def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], index=0, scale=1.0):
-    key = next((k for k, v in COLORS.items() if v == color), None) #convert color tuple to color cname
-    star_current_img = STAR_VARIANT_TABLE[key] if key in STAR_VARIANT_TABLE else star_img
-    star_current_img.anchor_x = star_current_img.width // 2
-    star_current_img.anchor_y = star_current_img.height // 2
-
-    star = pyglet.sprite.Sprite(star_current_img, x=pos[0], y= pos[1], batch=batch)
+    key = next((k for k, v in COLORS.items() if v == color), "slide") #convert color tuple to color cname
+    star = pyglet.sprite.Sprite(STAR[key], x=pos[0], y= pos[1], batch=batch)
     star.rotation = 22.5 + index * 45
     star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
 
 def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", rot=0, scale=1.0):
-    star_current_img = STAR_VARIANT_TABLE[color]
-    star_current_img.anchor_x = star_current_img.width // 2
-    star_current_img.anchor_y = star_current_img.height // 2
-
-    star = pyglet.sprite.Sprite(star_current_img, x=pos[0], y= pos[1], batch=batch)
+    star = pyglet.sprite.Sprite(STAR[color], x=pos[0], y= pos[1], batch=batch)
     star.rotation = -math.degrees(rot)-180-22.5
     star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
 
-touch_img = pyglet.image.load("touch/touch.png")
-touch_each_img = pyglet.image.load("touch/touch_each.png")
-touch_break_img = pyglet.image.load("touch/touch_break.png")
-TOUCH_VARIANT_TABLE = {
-    "touch" : touch_img,
-    "break" : touch_break_img,
-    "each" : touch_each_img
-}
+TOUCH={"touch" : pyglet.image.load("touch/touch.png"),
+    "break" : pyglet.image.load("touch/touch_each.png"),
+    "each" : pyglet.image.load("touch/touch_break.png")}
+for _, i in TOUCH.items():
+    i.anchor_x = i.width // 2
+    i.anchor_y = i.height -15
 
 def _draw_touch_triangle(memory, batch, pos: tuple[float, float], rot: float, color=COLORS["touch"]):
-    key = next((k for k, v in COLORS.items() if v == color), None) #convert color tuple to color cname
-    touch_current_img = TOUCH_VARIANT_TABLE[key] if key in TOUCH_VARIANT_TABLE else touch_img
-    touch_current_img.anchor_x = touch_current_img.width // 2
-    touch_current_img.anchor_y = touch_current_img.height - 15
-
-    touch = pyglet.sprite.Sprite(touch_current_img, x=pos[0], y= pos[1], batch=batch)
+    key = next((k for k, v in COLORS.items() if v == color[:3]), "touch") #convert color tuple to color cname
+    touch = pyglet.sprite.Sprite(TOUCH[key], x=pos[0], y= pos[1], batch=batch)
     touch.rotation = -(math.degrees(rot)+90)
-    touch.opacity = color[3] if len(color) == 4 else 255
+    touch.opacity = int(color[3]) if len(color) == 4 else 255
     touch.scale = const_settings["sprite_scale"]
     memory.append(touch)
 
-touch_point_img = pyglet.image.load("touch/touch_point.png")
-touch_point_each_img = pyglet.image.load("touch/touch_point_each.png")
-touch_point_break_img = pyglet.image.load("touch/touch_point_break.png")
-TOUCH_POINT_VARIANT_TABLE = {
-    "touch" : touch_point_img,
-    "break" : touch_point_break_img,
-    "each" : touch_point_each_img
-}
+TOUCH_POINT={"touch" : pyglet.image.load("touch/touch_point.png"),
+    "each" : pyglet.image.load("touch/touch_point_each.png"),
+    "break" : pyglet.image.load("touch/touch_point_break.png")}
+for _, i in TOUCH_POINT.items():
+    i.anchor_x = i.width // 2
+    i.anchor_y = i.height // 2
+
 def _draw_touch_point(memory, batch, pos: tuple[float, float], color=COLORS["touch"]):
-    key = next((k for k, v in COLORS.items() if v == color), None) #convert color tuple to color cname
-    touch_current_img = TOUCH_POINT_VARIANT_TABLE[key] if key in TOUCH_POINT_VARIANT_TABLE else touch_point_img
-    touch_current_img.anchor_x = touch_current_img.width // 2
-    touch_current_img.anchor_y = touch_current_img.height // 2
-
-    touch = pyglet.sprite.Sprite(touch_current_img, x=pos[0], y= pos[1], batch=batch)
-    touch.opacity = color[3] if len(color) == 4 else 255
-    touch.scale = const_settings["sprite_scale"]
-    memory.append(touch)
+    key = next((k for k, v in COLORS.items() if v == color), "touch") #convert color tuple to color cname
+    point = pyglet.sprite.Sprite(TOUCH_POINT[key], x=pos[0], y= pos[1], batch=batch)
+    point.scale = const_settings["sprite_scale"]
+    memory.append(point)
 
 def render(time, chart: Chart, overrides=None):
     if TESTING:
@@ -506,6 +478,7 @@ def render(time, chart: Chart, overrides=None):
                             )
                     
                 if len(note.slide_path) == 0: #normal touch
+                    # _draw_touch_point(memory, batch, tloc, color=color)
                     for edge_idx in range(4):
                         if note.length > 0:
                             color = hue_rotate((255, 128, 128), edge_idx * 90) #type: ignore
@@ -521,7 +494,6 @@ def render(time, chart: Chart, overrides=None):
                         if percent == 0:
                             color= set_alpha_color(color, tpercent*2) #type: ignore
                         # Draw touch
-                        # _draw_touch_point(memory, batch, tloc, color=color)
                         # _draw_touch_triangle(memory, batch, tip, angle, color=color)
                         memory.append(
                             pyglet.shapes.Line(
@@ -770,13 +742,14 @@ def main(chtxt, overrides=None):
 # TX = ",4h[4:1]pp5b[4:1],,"
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
 # TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8bw4[8:1]b"
-# TX = "B1,B1,B1,B1,B1,B1,B2,B3,B4/B5,B6,B7,B8"
-TX = """(188){1},
-{16}3/7>6[16:7],4/8>7[16:7],1>8[16:7]/5,2>1[16:7]/6,3<2[16:7]/7,,,,7,8,1,2,3,4,5,6,
-{1}7-3[4:15],
-{1},,
-{8},,,,1,1,2-6[1:4],2,
-"""
+TX = "B1h[8:1],B2h[8:1],B3h[8:1],B4/B5,B6,B7,B8,Ch[8:1]"
+# TX = """(188){1},
+# {16}3/7>6[16:7],4/8>7[16:7],1>8[16:7]/5,2>1[16:7]/6,3<2[16:7]/7,,,,7,8,1,2,3,4,5,6,
+# {1}7-3[4:15],
+# {1},,
+# {8},,,,1,1,2-6[1:4],2,
+# """
+# TX = "1^2^3^4^5^6^7^8[1:1]"
 if TESTING:
     main(TX)
     exit()
