@@ -57,7 +57,7 @@ class Location:
         self.index = index
         self.group = group
     def __repr__(self):
-        return f"Location(index={self.index}, group={self.group})"
+        return f"index={self.index}, group={self.group}"
 
 class Slide_Segment:
     def __init__(self, vertices: List[Location], slide_type: int):
@@ -65,7 +65,7 @@ class Slide_Segment:
         self.slide_type = slide_type
 
     def __repr__(self):
-        return f"Slide_Segment(vertices={self.vertices}, slide_type={self.slide_type})"
+        return f"vertices={self.vertices}, slide_type={self.slide_type}"
 
 class Slide_Path:
     def __init__(self, start_location: Location, segments: List[Slide_Segment], delay: float, duration: float, type: int):
@@ -76,7 +76,7 @@ class Slide_Path:
         self.type = type
 
     def __repr__(self):
-        return f"Slide_Path(start_location={self.start_location}, segments={self.segments}, delay={self.delay}, duration={self.duration}, type={self.type})"
+        return f"start_location={self.start_location}, segments={self.segments}, delay={self.delay}, duration={self.duration}, type={self.type}"
 
 class Note:
     def __init__(self, location: Location, appearance: int, type: int, length: Optional[float], slide_morph: int, slide_path: List[Slide_Path], style: int):
@@ -88,7 +88,7 @@ class Note:
         self.slide_path = slide_path
         self.style = style
     def __repr__(self):
-        return f"Note(location={self.location}, appearance={self.appearance}, type={self.type}, length={self.length}, slide_morph={self.slide_morph}, slide_path={self.slide_path}, style={self.style})"
+        return f"location={self.location}, appearance={self.appearance}, type={self.type}, length={self.length}, slide_morph={self.slide_morph}, slide_path={self.slide_path}, style={self.style}"
 
 class TimingChange:
     def __init__(self, time: float, tempo: float, subdivisions: float):
@@ -206,9 +206,14 @@ def convert(data: dict) -> Chart:
             notes=notes
         )
         note_collections.append(note_collection)
+    finish_timing = data['finishTiming']
+    for nc in note_collections:
+        for note in nc:
+            duration = max([note.length] + [sp.delay + sp.duration for sp in note.slide_path])
+            finish_timing = max(finish_timing, nc.time + duration)
     
     chart = Chart(
-        finish_timing=data['finishTiming'],
+        finish_timing=finish_timing,
         note_collection=note_collections,
         timing_changes=timing_changes
     )

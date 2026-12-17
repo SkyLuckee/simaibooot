@@ -75,9 +75,9 @@ const_settings = {
     "note_speed": 1.5,
     "ddr": False,
     "reference_bpm": 120.0,
-    "touch_base_separation": 15,
+    "touch_base_separation": 10,
     "touch_hold_arc_steps": 32,
-    "slide_step_distance": 20.0,
+    "slide_step_distance": 0.098017*PLAY_AREA_RADIUS, #side length of a 32-gon
     # add after
     "grow_percentage": 0.5,
     # play area is fixed
@@ -86,9 +86,10 @@ const_settings = {
     "hold_line_width": 5,
     "note_lurch": 0.2,
     'sensor_thickness': 1,
-    "slide_arrow_len": 12,
-    "slide_arrow_thick": 10,
-    "touchslide_angle_sep": math.radians(36)
+    # "slide_arrow_len": 12,
+    # "slide_arrow_thick": 10,
+    "touchslide_angle_sep": math.radians(36),
+    "sprite_scale": PLAY_AREA_RADIUS/480
 }
 const_settings['time_from_spawn_to_ring'] = 1 / const_settings['note_speed']
 # Approach distance is measured in beats at the reference tempo, so the
@@ -340,7 +341,7 @@ SLIDE_VARIANT_TABLE = {
     "each" : slide_each_img
 }
 
-def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, color="slide", alpha=1.0, arrow_thickness=None, arrow_len=None):
+def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, color="slide", alpha=1.0):
     slide_current_img = SLIDE_VARIANT_TABLE[color]
     slide_current_img.anchor_x = slide_current_img.width // 2
     slide_current_img.anchor_y = slide_current_img.height // 2
@@ -348,7 +349,7 @@ def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, co
     slide = pyglet.sprite.Sprite(slide_current_img, x=pos[0], y= pos[1], batch=batch)
     slide.rotation = -math.degrees(rot)-180
     slide.opacity = int(alpha * 255)
-    slide.scale = 0.35 #magic number
+    slide.scale = const_settings["sprite_scale"]
     memory.append(slide)
 
 star_img = pyglet.image.load("slide/star.png")
@@ -359,6 +360,7 @@ STAR_VARIANT_TABLE = {
     "break" : star_break_img,
     "each" : star_each_img
 }
+
 def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], index=0, scale=1.0):
     key = next((k for k, v in COLORS.items() if v == color), None) #convert color tuple to color cname
     star_current_img = STAR_VARIANT_TABLE[key] if key in STAR_VARIANT_TABLE else star_img
@@ -367,7 +369,7 @@ def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], i
 
     star = pyglet.sprite.Sprite(star_current_img, x=pos[0], y= pos[1], batch=batch)
     star.rotation = 22.5 + index * 45
-    star.scale = 0.35*scale #magic number
+    star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
 
 def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", rot=0, scale=1.0):
@@ -377,8 +379,48 @@ def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", ro
 
     star = pyglet.sprite.Sprite(star_current_img, x=pos[0], y= pos[1], batch=batch)
     star.rotation = -math.degrees(rot)-180-22.5
-    star.scale = 0.35*scale #magic number
+    star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
+
+touch_img = pyglet.image.load("touch/touch.png")
+touch_each_img = pyglet.image.load("touch/touch_each.png")
+touch_break_img = pyglet.image.load("touch/touch_break.png")
+TOUCH_VARIANT_TABLE = {
+    "touch" : touch_img,
+    "break" : touch_break_img,
+    "each" : touch_each_img
+}
+
+def _draw_touch_triangle(memory, batch, pos: tuple[float, float], rot: float, color=COLORS["touch"]):
+    key = next((k for k, v in COLORS.items() if v == color), None) #convert color tuple to color cname
+    touch_current_img = TOUCH_VARIANT_TABLE[key] if key in TOUCH_VARIANT_TABLE else touch_img
+    touch_current_img.anchor_x = touch_current_img.width // 2
+    touch_current_img.anchor_y = touch_current_img.height - 15
+
+    touch = pyglet.sprite.Sprite(touch_current_img, x=pos[0], y= pos[1], batch=batch)
+    touch.rotation = -(math.degrees(rot)+90)
+    touch.opacity = color[3] if len(color) == 4 else 255
+    touch.scale = const_settings["sprite_scale"]
+    memory.append(touch)
+
+touch_point_img = pyglet.image.load("touch/touch_point.png")
+touch_point_each_img = pyglet.image.load("touch/touch_point_each.png")
+touch_point_break_img = pyglet.image.load("touch/touch_point_break.png")
+TOUCH_POINT_VARIANT_TABLE = {
+    "touch" : touch_point_img,
+    "break" : touch_point_break_img,
+    "each" : touch_point_each_img
+}
+def _draw_touch_point(memory, batch, pos: tuple[float, float], color=COLORS["touch"]):
+    key = next((k for k, v in COLORS.items() if v == color), None) #convert color tuple to color cname
+    touch_current_img = TOUCH_POINT_VARIANT_TABLE[key] if key in TOUCH_POINT_VARIANT_TABLE else touch_point_img
+    touch_current_img.anchor_x = touch_current_img.width // 2
+    touch_current_img.anchor_y = touch_current_img.height // 2
+
+    touch = pyglet.sprite.Sprite(touch_current_img, x=pos[0], y= pos[1], batch=batch)
+    touch.opacity = color[3] if len(color) == 4 else 255
+    touch.scale = const_settings["sprite_scale"]
+    memory.append(touch)
 
 def render(time, chart: Chart, overrides=None):
     if TESTING:
@@ -433,7 +475,7 @@ def render(time, chart: Chart, overrides=None):
                 percent = (max(tpercent - 0.5, 0)*2) ** 2
                 if percent > 1:
                     percent = 1
-                if note.length > 0: #touch hold
+                if note.length > 0: #touch hold ring
                     # Calculate hold progress for fill circle
                     hold_duration = hold_end_time - noteset.time
                     hold_progress = max(0, min(1, (time - noteset.time) / hold_duration)) if hold_duration > 0 else 0
@@ -478,7 +520,9 @@ def render(time, chart: Chart, overrides=None):
                         right_base = trig.vec_add(tip, trig.vec_sub(offset, perp_offset))
                         if percent == 0:
                             color= set_alpha_color(color, tpercent*2) #type: ignore
-                        # Draw triangle lines
+                        # Draw touch
+                        # _draw_touch_point(memory, batch, tloc, color=color)
+                        # _draw_touch_triangle(memory, batch, tip, angle, color=color)
                         memory.append(
                             pyglet.shapes.Line(
                                 tip[0],
@@ -638,7 +682,7 @@ def render(time, chart: Chart, overrides=None):
                                     cname = "each"
                                 for sample_pos, sample_rot in sample:
                                     world_pos = trig.vec_add(sample_pos, CENTER)
-                                    _draw_slide_triangle(memory, batch, world_pos, sample_rot, color=cname, alpha=percentage_of_way_to_ring, arrow_thickness=settings['slide_arrow_thick'], arrow_len=settings['slide_arrow_len'])
+                                    _draw_slide_triangle(memory, batch, world_pos, sample_rot, color=cname, alpha=percentage_of_way_to_ring)
                         arrow_t += step_size
 
                     if elapsed_since_hit >= 0:
@@ -724,9 +768,15 @@ def main(chtxt, overrides=None):
     Path('.generating.lock').unlink()
     return "output.mp4"
 # TX = ",4h[4:1]pp5b[4:1],,"
-# TX = "1pp1[8:1],1pp2[8:1],1pp3[8:1],1pp4[8:1],1pp5[8:1],1pp6[8:1],1pp7[8:1],1pp8[1:1]"
-TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8bw4[8:1]b"
-# TX = "B1,B2,B3,B4/B5,B6,B7,B8"
+# TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
+# TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8bw4[8:1]b"
+# TX = "B1,B1,B1,B1,B1,B1,B2,B3,B4/B5,B6,B7,B8"
+TX = """(188){1},
+{16}3/7>6[16:7],4/8>7[16:7],1>8[16:7]/5,2>1[16:7]/6,3<2[16:7]/7,,,,7,8,1,2,3,4,5,6,
+{1}7-3[4:15],
+{1},,
+{8},,,,1,1,2-6[1:4],2,
+"""
 if TESTING:
     main(TX)
     exit()
