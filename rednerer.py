@@ -331,38 +331,24 @@ def _get_slide_step_size(total_length: float, slidestep=None) -> float:
         return 1.0
     return min(1.0, slidestep / total_length)
 
+slide_img = pyglet.image.load("slide/slide.png")
+slide_each_img = pyglet.image.load("slide/slide_each.png")
+slide_break_img = pyglet.image.load("slide/slide_break.png")
 SLIDE_VARIANT_TABLE = {
-    "slide" : "slide/slide.png",
-    "break" : "slide/slide_break.png",
-    "each" : "slide/slide_each.png"
+    "slide" : slide_img,
+    "break" : slide_break_img,
+    "each" : slide_each_img
 }
 def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, color="slide", alpha=1.0, arrow_thickness=None, arrow_len=None):
-    # if arrow_thickness is None:
-    #     arrow_thickness = const_settings['slide_arrow_thick']
-    # if arrow_len is None:
-    #     arrow_len = const_settings['slide_arrow_len']
-    # tip = trig.vec_add(pos, trig.vec_mul((math.cos(rot), math.sin(rot)), arrow_len))
-    # left = trig.vec_add(pos, trig.vec_mul((math.cos(rot + math.pi * 0.75), math.sin(rot + math.pi * 0.75)), arrow_thickness))
-    # right = trig.vec_add(pos, trig.vec_mul((math.cos(rot - math.pi * 0.75), math.sin(rot - math.pi * 0.75)), arrow_thickness))
-    slide_img = pyglet.image.load(SLIDE_VARIANT_TABLE[color])
-    slide_img.anchor_x = slide_img.width // 2
-    slide_img.anchor_y = slide_img.height // 2
+    slide_current_img = SLIDE_VARIANT_TABLE[color]
+    slide_current_img.anchor_x = slide_current_img.width // 2
+    slide_current_img.anchor_y = slide_current_img.height // 2
 
-    slide = pyglet.sprite.Sprite(slide_img, x=pos[0], y= pos[1], batch=batch)
+    slide = pyglet.sprite.Sprite(slide_current_img, x=pos[0], y= pos[1], batch=batch)
     slide.rotation = -math.degrees(rot)-180
     slide.opacity = int(alpha * 255)
     slide.scale = 0.35 #magic number
     memory.append(
-        # pyglet.shapes.Triangle(
-        #     tip[0],
-        #     tip[1],
-        #     left[0],
-        #     left[1],
-        #     right[0],
-        #     right[1],
-        #     color=set_alpha_color(COLORS[color], alpha),
-        #     batch=batch,
-        # )
         slide
     )
 def render(time, chart: Chart, overrides=None):
