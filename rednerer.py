@@ -54,7 +54,6 @@ test_chart = wrapper.deserialize(data, chart_key=6, convert_to_obj=True)
 if not isinstance(test_chart, Chart):
     raise Exception("failed to deserialize chart")
 malformat = json.loads(Path('nodes_boundingbox.json').read_text(encoding='utf-8'))
-Skin_dir = "Skin/"
 
 def fix(malformatted):
     fixed = {}
@@ -88,7 +87,7 @@ const_settings = {
     "note_speed": 1.5,
     "ddr": False,
     "reference_bpm": 120.0,
-    "touch_base_separation": 10,
+    "touch_base_separation": 11,
     "touch_hold_arc_steps": 32,
     "slide_step_distance": 0.098017*PLAY_AREA_RADIUS, #side length of a 32-gon
     # add after
@@ -346,9 +345,14 @@ def _get_slide_step_size(total_length: float, slidestep=None) -> float:
         return 1.0
     return min(1.0, slidestep / total_length)
 
-SLIDE={"slide" : pyglet.image.load(Skin_dir + "slide/slide.png"),
-    "each" : pyglet.image.load(Skin_dir + "slide/slide_each.png"),
-    "break" : pyglet.image.load(Skin_dir + "slide/slide_break.png")}
+
+SKIN_DIR = "Skin/"
+
+SLIDE_DIR = SKIN_DIR + "slide/"
+SLIDE={"slide" : pyglet.image.load(SLIDE_DIR + "slide.png"),
+    "each" : pyglet.image.load(SLIDE_DIR + "slide_each.png"),
+    "break" : pyglet.image.load(SLIDE_DIR + "slide_break.png"),
+    "mine" : pyglet.image.load(SLIDE_DIR + "slide_mine.png")}
 for _, i in SLIDE.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
@@ -360,12 +364,15 @@ def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, co
     slide.scale = const_settings["sprite_scale"]
     memory.append(slide)
 
-STAR={"slide" : pyglet.image.load(Skin_dir + "slide/star.png"),
-    "each" : pyglet.image.load(Skin_dir + "slide/star_each.png"),
-    "break" : pyglet.image.load(Skin_dir + "slide/star_break.png")}
-STAR_DOUBLE = {"slide" : pyglet.image.load(Skin_dir + "slide/star_double.png"),
-    "each" : pyglet.image.load(Skin_dir + "slide/star_double_each.png"),
-    "break" : pyglet.image.load(Skin_dir + "slide/star_double_break.png")}
+STAR={"slide" : pyglet.image.load(SLIDE_DIR + "star.png"),
+    "each" : pyglet.image.load(SLIDE_DIR + "star_each.png"),
+    "break" : pyglet.image.load(SLIDE_DIR + "star_break.png"),
+    "mine" : pyglet.image.load(SLIDE_DIR + "star_mine.png")}
+
+STAR_DOUBLE = {"slide" : pyglet.image.load(SLIDE_DIR + "star_double.png"),
+    "each" : pyglet.image.load(SLIDE_DIR + "star_double_each.png"),
+    "break" : pyglet.image.load(SLIDE_DIR + "star_double_break.png"),
+    "mine" : pyglet.image.load(SLIDE_DIR + "star_double_mine.png")}
 for _, i in (*STAR.items(), *STAR_DOUBLE.items()):
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
@@ -383,24 +390,34 @@ def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", ro
     star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
 
-TOUCH={"touch" : pyglet.image.load(Skin_dir + "touch/touch.png"),
-    "each" : pyglet.image.load(Skin_dir + "touch/touch_each.png"),
-    "break" : pyglet.image.load(Skin_dir + "touch/touch_break.png")}
+TOUCH_DIR = SKIN_DIR + "touch/"
+TOUCH={"touch" : pyglet.image.load(TOUCH_DIR + "touch.png"),
+    "each" : pyglet.image.load(TOUCH_DIR + "touch_each.png"),
+    "break" : pyglet.image.load(TOUCH_DIR + "touch_break.png"),
+    "mine" : pyglet.image.load(TOUCH_DIR + "touch_mine.png"),
+    "hold0" : pyglet.image.load(TOUCH_DIR + "touchhold_0.png"),
+    "hold1" : pyglet.image.load(TOUCH_DIR + "touchhold_1.png"),
+    "hold2" : pyglet.image.load(TOUCH_DIR + "touchhold_2.png"),
+    "hold3" : pyglet.image.load(TOUCH_DIR + "touchhold_3.png")}
 for _, i in TOUCH.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height - 17
 
-def _draw_touch_triangle(memory, batch, pos: tuple[float, float], rot: float, color=COLORS["touch"], group=None):
-    key = next((k for k, v in COLORS.items() if v == color[:3]), "touch") #convert color tuple to color cname
+def _draw_touch_triangle(memory, batch, pos: tuple[float, float], rot: float, color=COLORS["touch"], group=None, hold_index=None):
+    if hold_index is not None:
+        key = f"hold{hold_index}"
+    else:
+        key = next((k for k, v in COLORS.items() if v == color[:3]), "touch") #convert color tuple to color cname
     touch = pyglet.sprite.Sprite(TOUCH[key], x=pos[0], y= pos[1], batch=batch, group=group)
     touch.rotation = -(math.degrees(rot)+90)
     touch.opacity = color[3] if len(color) == 4 else 255
     touch.scale = const_settings["sprite_scale"]
     memory.append(touch)
 
-TOUCH_POINT={"touch" : pyglet.image.load(Skin_dir + "touch/touch_point.png"),
-    "each" : pyglet.image.load(Skin_dir + "touch/touch_point_each.png"),
-    "break" : pyglet.image.load(Skin_dir + "touch/touch_point_break.png")}
+TOUCH_POINT={"touch" : pyglet.image.load(TOUCH_DIR + "touch_point.png"),
+    "each" : pyglet.image.load(TOUCH_DIR + "touch_point_each.png"),
+    "break" : pyglet.image.load(TOUCH_DIR + "touch_point_break.png"),
+    "mine" : pyglet.image.load(TOUCH_DIR + "touch_point_mine.png")}
 for _, i in TOUCH_POINT.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
@@ -411,9 +428,11 @@ def _draw_touch_point(memory, batch, pos: tuple[float, float], color=COLORS["tou
     point.scale = const_settings["sprite_scale"]
     memory.append(point)
 
-TAP = {"note" : pyglet.image.load(Skin_dir + "tap/tap.png"),
-    "each" : pyglet.image.load(Skin_dir + "tap/tap_each.png"),
-    "break" : pyglet.image.load(Skin_dir + "tap/tap_break.png")}
+TAP_DIR = SKIN_DIR + "tap/"
+TAP = {"note" : pyglet.image.load(TAP_DIR + "tap.png"),
+    "each" : pyglet.image.load(TAP_DIR + "tap_each.png"),
+    "break" : pyglet.image.load(TAP_DIR + "tap_break.png"),
+    "mine" : pyglet.image.load(TAP_DIR + "tap_mine.png")}
 for _, i in TAP.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
@@ -424,6 +443,7 @@ def _draw_tap(memory, batch, pos: tuple[float, float], color=COLORS["note"], ind
     tap.rotation = 22.5 + index * 45
     tap.scale = const_settings["sprite_scale"]*scale
     memory.append(tap)
+
 
 def render(time, chart: Chart, overrides=None):
     if TESTING:
@@ -494,8 +514,8 @@ def render(time, chart: Chart, overrides=None):
                         # Create arc by drawing many small lines in a circle
                         arc_steps = max(1, int(hold_progress * settings['touch_hold_arc_steps']))
                         for step in range(arc_steps):
-                            angle1 = -math.pi / 2 + (step / settings['touch_hold_arc_steps']) * 2 * math.pi
-                            angle2 = -math.pi / 2 + ((step + 1) / settings['touch_hold_arc_steps']) * 2 * math.pi
+                            angle1 = -(-math.pi / 2 + (step / settings['touch_hold_arc_steps']) * 2 * math.pi)
+                            angle2 = -(-math.pi / 2 + ((step + 1) / settings['touch_hold_arc_steps']) * 2 * math.pi)
                             
                             x1 = tloc[0] + circle_radius * math.cos(angle1)
                             y1 = tloc[1] + circle_radius * math.sin(angle1)
@@ -515,9 +535,9 @@ def render(time, chart: Chart, overrides=None):
                 if len(note.slide_path) == 0: #normal touch
                     _draw_touch_point(memory, batch, tloc, color=color, group=touch_point_group)
                     for edge_idx in range(4):
+                        angle = -(edge_idx / 4) * math.pi * 2
                         if note.length > 0:
-                            color = hue_rotate((255, 128, 128), edge_idx * 90) #type: ignore
-                        angle = (edge_idx / 4) * math.pi * 2 # up, right, down, left
+                            angle += math.pi/4
                         offset = (math.cos(angle) * settings['touch_base_separation'], math.sin(angle) * settings['touch_base_separation'])
                         # Interpolate tip from spawn position to tloc based on percent
                         tip = trig.vec_lerp(trig.vec_add(tloc, offset), tloc, percent)
@@ -525,7 +545,7 @@ def render(time, chart: Chart, overrides=None):
                         if percent == 0:
                             color= set_alpha_color(color, tpercent*2) #type: ignore
                         # Draw touch
-                        _draw_touch_triangle(memory, batch, tip, angle, color=color, group=touch_group)
+                        _draw_touch_triangle(memory, batch, tip, angle, color=color, group=touch_group, hold_index=edge_idx if note.length > 0 else None)
                     continue 
                 else: #touch slide
                     # print("slide touch", note.slide_path)
@@ -618,12 +638,7 @@ def render(time, chart: Chart, overrides=None):
                 note_state = get_note_visual_state(time, noteset.time, g_pos, hold_end_time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'], tempo_map=tempo_map)
                 if note_state is not None and time < noteset.time and not DO_TOUCH_SLIDE_EXCEPTION:
                     pos, radius = note_state
-                    if color != COLORS['mine']:
-                        _draw_star(memory, batch, pos, color=color, index=note.location.index, scale=radius/settings['circle_radius'], double=len(note.slide_path) > 1, group=star_group)
-                    else:
-                        memory.append(pyglet.shapes.Circle(pos[0], pos[1], radius, color=(0,0,0,255), batch=batch))
-                        # arc
-                        memory.append(pyglet.shapes.Arc(pos[0], pos[1], radius, color=color, batch=batch, thickness=settings['circle_radius']/4))
+                    _draw_star(memory, batch, pos, color=color, index=note.location.index, scale=radius/settings['circle_radius'], double=len(note.slide_path) > 1, group=star_group)
 
                 elapsed_since_hit = time - noteset.time
                 for slide_path in note.slide_path:
@@ -709,12 +724,7 @@ def render(time, chart: Chart, overrides=None):
                 continue
             pos, radius = note_state
             tap_group = layers.next(LAYER_TAP)
-            if color != COLORS['mine']:
-                _draw_tap(memory, batch, pos, color, note.location.index, scale=radius/const_settings["circle_radius"], group=tap_group)
-            else:
-                memory.append(pyglet.shapes.Circle(pos[0], pos[1], radius, color=(0,0,0,255), batch=batch))
-                # arc
-                memory.append(pyglet.shapes.Arc(pos[0], pos[1], radius, color=color, batch=batch, thickness=settings['circle_radius']/4))
+            _draw_tap(memory, batch, pos, color, note.location.index, scale=radius/const_settings["circle_radius"], group=tap_group)
     batch.draw()
     
     window.flip()
@@ -747,15 +757,14 @@ def main(chtxt, overrides=None):
     return "output.mp4"
 # TX = ",4h[4:1]pp5b[4:1],,"
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
-# TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
-# TX = "B1h[8:1],B2h[8:1],B3h[8:1],B4/B5,B6,B7,B8,Ch[8:1]"
+# TX = "1-5[8:1],2-6[8:1],3m-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
+TX = "B1h[8:1],B2h[8:1],B3h[8:1],B4/B5,B6,B7,B8,Ch[8:1]"
 # TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
-TX = """(188){16}
-3/7b>6b[16:7],4/8>7[16:7],5/1>8[16:7],6/2>1[16:7],7/3<2[16:7],,,,
-7,8,1,2,3,4,5,6,
-{2}7-3[4:15],,,,,,,{8}1,1,2-6[1:4],2,
-{2},,,,,,,{8}8,8,7,7,
-"""
+# TX = """(188){16}
+# 3/7>6[16:7],4/8>7[16:7],5/1>8[16:7],6/2>1[16:7],7/3<2[16:7],,,,
+# 7m,8m,1m,2m,3m,4m,5m,6m,
+# {2}7m-3[4:15],,,,,,,{8}1,1,2-6[1:4],2,
+# """
 if TESTING:
     main(TX)
     exit()
