@@ -105,6 +105,10 @@ class NoteCollection:
         self.each_style = each_style
         self.notes = notes
         self.is_each = ((len(notes) > 1 and each_style == 0) or (each_style == 2)) and not (each_style == 1)
+        # slide paths are each if their stars are each, or if they share one star
+        slide_notes = [n for n in notes if len(n.slide_path) > 0]
+        self.is_slide_each = ((self.is_each and len(slide_notes) > 1)
+            or any(len(n.slide_path) > 1 for n in slide_notes))
     
     def __iter__(self):
         return iter(self.notes)

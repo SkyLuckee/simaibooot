@@ -349,13 +349,16 @@ def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, co
 STAR={"slide" : pyglet.image.load("slide/star.png"),
     "each" : pyglet.image.load("slide/star_each.png"),
     "break" : pyglet.image.load("slide/star_break.png")}
-for _, i in STAR.items():
+STAR_DOUBLE = {"slide" : pyglet.image.load("slide/star_double.png"),
+    "each" : pyglet.image.load("slide/star_double_each.png"),
+    "break" : pyglet.image.load("slide/star_double_break.png")}
+for _, i in (*STAR.items(), *STAR_DOUBLE.items()):
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
 
-def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], index=0, scale=1.0):
+def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], index=0, scale=1.0, double=False):
     key = next((k for k, v in COLORS.items() if v == color), "slide") #convert color tuple to color cname
-    star = pyglet.sprite.Sprite(STAR[key], x=pos[0], y= pos[1], batch=batch)
+    star = pyglet.sprite.Sprite((STAR_DOUBLE if double else STAR)[key], x=pos[0], y= pos[1], batch=batch)
     star.rotation = 22.5 + index * 45
     star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
@@ -367,8 +370,8 @@ def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", ro
     memory.append(star)
 
 TOUCH={"touch" : pyglet.image.load("touch/touch.png"),
-    "break" : pyglet.image.load("touch/touch_each.png"),
-    "each" : pyglet.image.load("touch/touch_break.png")}
+    "each" : pyglet.image.load("touch/touch_each.png"),
+    "break" : pyglet.image.load("touch/touch_break.png")}
 for _, i in TOUCH.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height -15
@@ -618,7 +621,7 @@ def render(time, chart: Chart, overrides=None):
                 if note_state is not None and time < noteset.time and not DO_TOUCH_SLIDE_EXCEPTION:
                     pos, radius = note_state
                     if color != COLORS['mine']:
-                        _draw_star(memory, batch, pos, color=color, index=note.location.index, scale=radius/settings['circle_radius'])
+                        _draw_star(memory, batch, pos, color=color, index=note.location.index, scale=radius/settings['circle_radius'], double=len(note.slide_path) > 1)
                     else:
                         memory.append(pyglet.shapes.Circle(pos[0], pos[1], radius, color=(0,0,0,255), batch=batch))
                         # arc
@@ -650,7 +653,7 @@ def render(time, chart: Chart, overrides=None):
                                 cname = "slide"
                                 if slide_path.type == 4:
                                     cname = "break"
-                                elif len(note.slide_path) >= 2:
+                                elif noteset.is_slide_each:
                                     cname = "each"
                                 for sample_pos, sample_rot in sample:
                                     world_pos = trig.vec_add(sample_pos, CENTER)
@@ -665,6 +668,8 @@ def render(time, chart: Chart, overrides=None):
                                 cname = "slide"
                                 if slide_path.type == 4:
                                     cname = "break"
+                                elif noteset.is_slide_each:
+                                    cname = "each"
                                 scale = _clamp01(elapsed_since_hit / slide_path.delay) * 1.5
                                 _draw_tracer_star(memory, batch, world_pos, color=cname, rot=sample_rot, scale=scale)
 
@@ -741,14 +746,9 @@ def main(chtxt, overrides=None):
     return "output.mp4"
 # TX = ",4h[4:1]pp5b[4:1],,"
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
-# TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8bw4[8:1]b"
-TX = "B1h[8:1],B2h[8:1],B3h[8:1],B4/B5,B6,B7,B8,Ch[8:1]"
-# TX = """(188){1},
-# {16}3/7>6[16:7],4/8>7[16:7],1>8[16:7]/5,2>1[16:7]/6,3<2[16:7]/7,,,,7,8,1,2,3,4,5,6,
-# {1}7-3[4:15],
-# {1},,
-# {8},,,,1,1,2-6[1:4],2,
-# """
+# TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
+# TX = "B1h[8:1],B2h[8:1],B3h[8:1],B4/B5,B6,B7,B8,Ch[8:1]"
+TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
 # TX = "1^2^3^4^5^6^7^8[1:1]"
 if TESTING:
     main(TX)
