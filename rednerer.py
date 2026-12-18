@@ -444,6 +444,54 @@ def _draw_tap(memory, batch, pos: tuple[float, float], color=COLORS["note"], ind
     tap.scale = const_settings["sprite_scale"]*scale
     memory.append(tap)
 
+HOLD_DIR = SKIN_DIR + "hold/"
+def _slice_hold(img):
+    w, h = img.width, img.height
+    offset = int(round(70.4367))
+    body_height = max(h - 2 * offset, 1)
+    regions = {
+        "head": img.get_region(0, h - offset, w, offset),
+        "body": img.get_region(0, offset, w, body_height),
+        "tail": img.get_region(0, 0, w, offset)
+    }
+    regions["head"].anchor_x = regions["head"].width // 2
+    regions["head"].anchor_y = 0
+
+    regions["body"].anchor_x = regions["body"].width // 2
+    regions["body"].anchor_y = 0
+
+    regions["tail"].anchor_x = regions["tail"].width // 2
+    regions["tail"].anchor_y = offset
+    return regions
+
+HOLD = {"note" : _slice_hold(pyglet.image.load(HOLD_DIR + "hold.png")), #im hating this already
+    "each" : _slice_hold(pyglet.image.load(HOLD_DIR + "hold_each.png")),
+    "break" : _slice_hold(pyglet.image.load(HOLD_DIR + "hold_break.png")),
+    "mine" : _slice_hold(pyglet.image.load(HOLD_DIR + "hold_mine.png"))}
+
+def _draw_hold(memory, batch, start_pos, end_pos, color=COLORS["note"], index=0, scale = 1.0, group=None):
+    key = next((k for k, v in COLORS.items() if v == color), "note")
+    parts = HOLD[key]
+    dx, dy = start_pos[0] - end_pos[0], start_pos[1] - end_pos[1]
+    length = math.hypot(dx, dy)
+    rotation = 22.5 + index * 45
+
+    head = pyglet.sprite.Sprite(parts["head"], x=start_pos[0], y=start_pos[1], batch=batch, group=group)
+    head.rotation = rotation
+    head.scale = const_settings["sprite_scale"]*scale
+
+    body = pyglet.sprite.Sprite(parts["body"], x=start_pos[0], y=start_pos[1], batch=batch, group=group)
+    body.rotation = 22.5 + index * 45 - 180
+    body.scale_x = const_settings["sprite_scale"]*scale
+    body.scale_y = max(length, 0) / parts["body"].height
+
+    tail = pyglet.sprite.Sprite(parts["tail"], x=end_pos[0], y=end_pos[1], batch=batch, group=group)
+    tail.rotation = rotation
+    tail.scale = const_settings["sprite_scale"]*scale
+    memory.append(body)
+    memory.append(head)
+    memory.append(tail)
+
 
 def render(time, chart: Chart, overrides=None):
     if TESTING:
@@ -514,8 +562,8 @@ def render(time, chart: Chart, overrides=None):
                         # Create arc by drawing many small lines in a circle
                         arc_steps = max(1, int(hold_progress * settings['touch_hold_arc_steps']))
                         for step in range(arc_steps):
-                            angle1 = -(-math.pi / 2 + (step / settings['touch_hold_arc_steps']) * 2 * math.pi)
-                            angle2 = -(-math.pi / 2 + ((step + 1) / settings['touch_hold_arc_steps']) * 2 * math.pi)
+                            angle1 = math.pi / 2 - (step / settings['touch_hold_arc_steps']) * 2 * math.pi
+                            angle2 = math.pi / 2 - ((step + 1) / settings['touch_hold_arc_steps']) * 2 * math.pi
                             
                             x1 = tloc[0] + circle_radius * math.cos(angle1)
                             y1 = tloc[1] + circle_radius * math.sin(angle1)
@@ -604,34 +652,9 @@ def render(time, chart: Chart, overrides=None):
                 if start_state is None or end_state is None:
                     
                     continue
-                start_pos, start_radius = start_state
-                end_pos, end_radius = end_state
-                memory.append(
-                    pyglet.shapes.Line(
-                        start_pos[0],
-                        start_pos[1],
-                        end_pos[0],
-                        end_pos[1],
-                        thickness=settings['hold_line_width'],
-                        color=COLORS["holdline"],
-                        batch=batch,
-                        group=hold_group
-                    )
-                )
-                if color != COLORS['mine']:
-                    memory.append(pyglet.shapes.Circle(start_pos[0], start_pos[1], start_radius, color=color, batch=batch,group=hold_group))
-                else:
-                    memory.append(pyglet.shapes.Circle(start_pos[0], start_pos[1], start_radius, color=(0,0,0,255), batch=batch))
-                    # arc
-                    memory.append(pyglet.shapes.Arc(start_pos[0], start_pos[1], start_radius, color=color, batch=batch, thickness=settings['circle_radius']/4))
-                should_render_end_circle = tempo_map.warp(hold_end_time) - warped_time < settings['time_from_spawn_to_ring']
-                if should_render_end_circle:
-                    if color != COLORS['mine']:
-                        memory.append(pyglet.shapes.Circle(end_pos[0], end_pos[1], end_radius, color=color, batch=batch,group=hold_group))
-                    else:
-                        memory.append(pyglet.shapes.Circle(end_pos[0], end_pos[1], end_radius, color=(0,0,0,255), batch=batch))
-                        # arc
-                        memory.append(pyglet.shapes.Arc(end_pos[0], end_pos[1], end_radius, color=color, batch=batch, thickness=settings['circle_radius']/4))
+                start_pos, radius = start_state
+                end_pos, _ = end_state
+                _draw_hold(memory, batch, start_pos, end_pos, color, note.location.index, radius/const_settings["circle_radius"], hold_group)
                 continue
             if note.type == 3 or len(note.slide_path) > 0: #slide
                 star_group = layers.next(LAYER_TAP)
@@ -758,7 +781,7 @@ def main(chtxt, overrides=None):
 # TX = ",4h[4:1]pp5b[4:1],,"
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
 # TX = "1-5[8:1],2-6[8:1],3m-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
-TX = "B1h[8:1],B2h[8:1],B3h[8:1],B4/B5,B6,B7,B8,Ch[8:1]"
+TX = "1h[8:1],2h[8:1],3h[8:1],4h[8:1]/5h[8:1],6bh[8:1],7h,8h,1mh[8:1]"
 # TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
 # TX = """(188){16}
 # 3/7>6[16:7],4/8>7[16:7],5/1>8[16:7],6/2>1[16:7],7/3<2[16:7],,,,
