@@ -33,7 +33,7 @@ COLORS = {
     "holdline": HEXTOTUPLE("73FC66"),
     "mine": HEXTOTUPLE("4140BC"),
 }
-LAYER_SLIDE, LAYER_TAP, LAYER_HOLD, LAYER_TOUCH = 1, 2, 3, 4
+LAYER_SLIDE, LAYER_TRACER, LAYER_TAP, LAYER_HOLD, LAYER_TOUCH = 1, 2, 3, 4, 5
 LAYER_SPAN = 1_000_000
 
 class LayerOrder:
@@ -645,19 +645,6 @@ def render(time, chart: Chart, overrides=None):
                     step_size = _get_slide_step_size(total_length, slidestep=settings['slide_step_distance'])
                     arrow_t = max(0.0, step_size)
 
-                    if elapsed_since_hit >= 0:
-                        sample = _sample_slide_path(segment_data, total_length, passed_t)
-                        if sample is not None:
-                            for sample_pos, sample_rot in sample:
-                                world_pos = trig.vec_add(sample_pos, CENTER)
-                                cname = "slide"
-                                if slide_path.type == 4:
-                                    cname = "break"
-                                elif noteset.is_slide_each:
-                                    cname = "each"
-                                scale = _clamp01(elapsed_since_hit / slide_path.delay) * 1.5
-                                _draw_tracer_star(memory, batch, world_pos, color=cname, rot=sample_rot, scale=scale, group=layers.next(LAYER_SLIDE))
-
                     while arrow_t <= 1.0 + 1e-6:
                         if arrow_t > passed_t + 1e-6:
                             sample = _sample_slide_path(segment_data, total_length, min(arrow_t, 1.0))
@@ -672,6 +659,18 @@ def render(time, chart: Chart, overrides=None):
                                     _draw_slide_triangle(memory, batch, world_pos, sample_rot, color=cname, alpha=percentage_of_way_to_ring, group=layers.next(LAYER_SLIDE))
                         arrow_t += step_size
 
+                    if elapsed_since_hit >= 0:
+                        sample = _sample_slide_path(segment_data, total_length, passed_t)
+                        if sample is not None:
+                            for sample_pos, sample_rot in sample:
+                                world_pos = trig.vec_add(sample_pos, CENTER)
+                                cname = "slide"
+                                if slide_path.type == 4:
+                                    cname = "break"
+                                elif noteset.is_slide_each:
+                                    cname = "each"
+                                scale = _clamp01(elapsed_since_hit / slide_path.delay) * 1.5
+                                _draw_tracer_star(memory, batch, world_pos, color=cname, rot=sample_rot, scale=scale, group=layers.next(LAYER_TRACER))
 
                     if slide_path.segments[-1].slide_type == 11: #fan
                         current_slide = math.ceil(passed_t * len(slide_path.segments)) - 1
@@ -750,14 +749,13 @@ def main(chtxt, overrides=None):
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
 # TX = "1-5[8:1],2-6[8:1],3-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
 # TX = "B1h[8:1],B2h[8:1],B3h[8:1],B4/B5,B6,B7,B8,Ch[8:1]"
-TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
-TX = """(234){4}2-4[8:1],12,6-8[8:1],56,1-5[8:1],1/5-3[8:1]*-7[8:1],,28,
-
-7-5[8:1],78,3-1[8:1],34,68,4-2[8:1]/6-4[8:1],4b-8[8:1]/6b,1b,
-
-1-5[8:1],18,6-2[8:1],56,4-8[8:1],34,1-4[8:1]*-6[8:1],1b,
-
-7-4[8:1],78,2-5[8:1],12,8w4[8:1],,2b/6b,4b/8b,"""
+# TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
+TX = """(188){16}
+3/7b>6b[16:7],4/8>7[16:7],5/1>8[16:7],6/2>1[16:7],7/3<2[16:7],,,,
+7,8,1,2,3,4,5,6,
+{2}7-3[4:15],,,,,,,{8}1,1,2-6[1:4],2,
+{2},,,,,,,{8}8,8,7,7,
+"""
 if TESTING:
     main(TX)
     exit()
