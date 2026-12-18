@@ -95,8 +95,8 @@ const_settings = {
     # play area is fixed
     "touch_hold_radius": 25,
     "circle_radius": 12,
-    "hold_line_width": 5,
-    "note_lurch": 0.2,
+    # "hold_line_width": 5,
+    "note_lurch": 0.25,
     'sensor_thickness': 1,
     # "slide_arrow_len": 12,
     # "slide_arrow_thick": 10,
@@ -679,7 +679,7 @@ def render(time, chart: Chart, overrides=None):
                         passed_t = _clamp01((elapsed_since_hit - slide_path.delay) / slide_path.duration)
                     if passed_t >= 1.0:
                         continue
-                    percentage_of_way_to_ring = min(((1 + (tempo_map.warp(time) - tempo_map.warp(noteset.time)))/2) / settings['time_from_spawn_to_ring'], 1.0)
+                    percentage_of_way_to_ring = _clamp01(1 + (tempo_map.warp(time) - tempo_map.warp(noteset.time)) / (settings['time_from_spawn_to_ring'] / 2))
                     step_size = _get_slide_step_size(total_length, slidestep=settings['slide_step_distance'])
                     arrow_t = max(0.0, step_size)
 
@@ -780,14 +780,10 @@ def main(chtxt, overrides=None):
     return "output.mp4"
 # TX = ",4h[4:1]pp5b[4:1],,"
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
-# TX = "1-5[8:1],2-6[8:1],3m-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
-TX = "1h[8:1],2h[8:1],3h[8:1],4h[8:1]/5h[8:1],6bh[8:1],7h,8h,1mh[8:1]"
+TX = "1-5[8:1],2-6[8:1],3m-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
+# TX = "1h[8:1],2h[8:1],3h[8:1],4h[8:1]/5h[8:1],6bh[8:1],7h,8h,1mh[8:1]"
 # TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
-# TX = """(188){16}
-# 3/7>6[16:7],4/8>7[16:7],5/1>8[16:7],6/2>1[16:7],7/3<2[16:7],,,,
-# 7m,8m,1m,2m,3m,4m,5m,6m,
-# {2}7m-3[4:15],,,,,,,{8}1,1,2-6[1:4],2,
-# """
+
 if TESTING:
     main(TX)
     exit()
