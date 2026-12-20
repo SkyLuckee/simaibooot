@@ -287,24 +287,6 @@ def _build_slide_segment_data(slide_path):
     segment_data = []
     total_length = 0.0
     for segment in slide_path.segments:
-        if segment.slide_type == 11:
-            # Fan notes are rendered as three straight paths:
-            # end lane -1, end lane, end lane +1.
-            base_vertices = list(segment.vertices)
-            end_location = base_vertices[-1]
-            fan_generators = []
-            fan_lengths = []
-            for index_offset in (-1, 0, 1):
-                fan_vertices = list(base_vertices)
-                fan_vertices[-1] = trig.Location((end_location.index + index_offset) % 8, end_location.group)
-                fan_generator = get_generator(0)(fan_vertices)
-                fan_generators.append(fan_generator)
-                fan_lengths.append(_get_generator_length(fan_generator))
-
-            center_length = fan_lengths[1] if len(fan_lengths) > 1 else 0.0
-            segment_data.append((fan_generators, center_length))
-            total_length += center_length
-            continue
         generator = get_generator(segment.slide_type)(segment.vertices)
         # print(f"verts: {segment.vertices}, type: {segment.slide_type}, generator: {generator}")
         length = _get_generator_length(generator)
@@ -364,15 +346,59 @@ def _draw_slide_triangle(memory, batch, pos: tuple[float, float], rot: float, co
     slide.scale = const_settings["sprite_scale"]
     memory.append(slide)
 
-STAR={"slide" : pyglet.image.load(SLIDE_DIR + "star.png"),
-    "each" : pyglet.image.load(SLIDE_DIR + "star_each.png"),
-    "break" : pyglet.image.load(SLIDE_DIR + "star_break.png"),
-    "mine" : pyglet.image.load(SLIDE_DIR + "star_mine.png")}
+WIFI_DIR = SKIN_DIR + "wifi/"
+def _load_wifi(variant):
+    pieces = []
+    for i in range(11):
+        img = pyglet.image.load(f"{WIFI_DIR}wifi_{variant}_{i}.png")
+        img.anchor_x = img.width // 2
+        img.anchor_y = img.height
+        pieces.append(img)
+    return pieces
 
-STAR_DOUBLE = {"slide" : pyglet.image.load(SLIDE_DIR + "star_double.png"),
-    "each" : pyglet.image.load(SLIDE_DIR + "star_double_each.png"),
-    "break" : pyglet.image.load(SLIDE_DIR + "star_double_break.png"),
-    "mine" : pyglet.image.load(SLIDE_DIR + "star_double_mine.png")}
+WIFI = {v: _load_wifi(v) for v in ("slide", "each", "break", "mine")}
+def _render_wifi(memory, batch, layers, slide_path, variant, elapsed, passed_t, alpha):
+    verts = slide_path.segments[0].vertices
+    start = GOAL_POSITIONS[verts[0].index]
+    end_idx = verts[-1].index
+    ends = []
+    for i in (-1, 0, 1):
+        ends.append(GOAL_POSITIONS[(end_idx + i) % 8])
+
+    dx, dy = ends[1][0] - start[0], ends[1][1] - start[1]
+    length = math.hypot(dx, dy)
+    if length > 0:
+        rot = math.degrees(math.atan2(-dx, -dy))
+        body_group = layers.next(LAYER_SLIDE)
+        for i, img in enumerate(WIFI[variant]):
+            if passed_t >= (i + 1) / 11:
+                continue
+            piece = pyglet.sprite.Sprite(img, x=start[0], y=start[1], batch=batch, group=body_group)
+            piece.rotation = rot
+            piece.scale = length/img.height
+            piece.opacity = int(alpha * 255)
+            memory.append(piece)
+
+    if elapsed >= 0:
+        scale = 1.5
+        if slide_path.delay > 0:
+            scale = _clamp01(elapsed / slide_path.delay) * 1.5
+        for end in ends:
+            pos = trig.vec_lerp(start, end, max(passed_t, 0.0))
+            heading = math.atan2(end[1] - start[1], end[0] - start[0])
+            _draw_tracer_star(memory, batch, pos, color=variant, rot=heading, scale=scale, group=layers.next(LAYER_TRACER))    
+
+
+STAR_DIR = SKIN_DIR + "star/"
+STAR={"slide" : pyglet.image.load(STAR_DIR + "star.png"),
+    "each" : pyglet.image.load(STAR_DIR + "star_each.png"),
+    "break" : pyglet.image.load(STAR_DIR + "star_break.png"),
+    "mine" : pyglet.image.load(STAR_DIR + "star_mine.png")}
+
+STAR_DOUBLE = {"slide" : pyglet.image.load(STAR_DIR + "star_double.png"),
+    "each" : pyglet.image.load(STAR_DIR + "star_double_each.png"),
+    "break" : pyglet.image.load(STAR_DIR + "star_double_break.png"),
+    "mine" : pyglet.image.load(STAR_DIR + "star_double_mine.png")}
 for _, i in (*STAR.items(), *STAR_DOUBLE.items()):
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
@@ -384,7 +410,7 @@ def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], i
     star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
 
-def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", rot=0, scale=1.0, group=None):
+def _draw_tracer_star(memory, batch, pos: tuple[float, float], color="slide", rot=0.0, scale=1.0, group=None):
     star = pyglet.sprite.Sprite(STAR[color], x=pos[0], y= pos[1], batch=batch, group=group)
     star.rotation = -math.degrees(rot)-180-22.5
     star.scale = const_settings["sprite_scale"]*scale
@@ -447,7 +473,7 @@ def _draw_tap(memory, batch, pos: tuple[float, float], color=COLORS["note"], ind
 HOLD_DIR = SKIN_DIR + "hold/"
 def _slice_hold(img):
     w, h = img.width, img.height
-    offset = int(round(70.4367))
+    offset = 70
     body_height = max(h - 2 * offset, 1)
     regions = {
         "head": img.get_region(0, h - offset, w, offset),
@@ -481,7 +507,7 @@ def _draw_hold(memory, batch, start_pos, end_pos, color=COLORS["note"], index=0,
     head.scale = const_settings["sprite_scale"]*scale
 
     body = pyglet.sprite.Sprite(parts["body"], x=start_pos[0], y=start_pos[1], batch=batch, group=group)
-    body.rotation = 22.5 + index * 45 - 180
+    body.rotation = rotation - 180
     body.scale_x = const_settings["sprite_scale"]*scale
     body.scale_y = max(length, 0) / parts["body"].height
 
@@ -665,10 +691,6 @@ def render(time, chart: Chart, overrides=None):
 
                 elapsed_since_hit = time - noteset.time
                 for slide_path in note.slide_path:
-                    segment_data, total_length = _build_slide_segment_data(slide_path)
-                    if len(segment_data) == 0:
-                        continue
-
                     if elapsed_since_hit < 0:
                         passed_t = -1.0
                     elif elapsed_since_hit < slide_path.delay:
@@ -680,6 +702,20 @@ def render(time, chart: Chart, overrides=None):
                     if passed_t >= 1.0:
                         continue
                     percentage_of_way_to_ring = _clamp01(1 + (tempo_map.warp(time) - tempo_map.warp(noteset.time)) / (settings['time_from_spawn_to_ring'] / 2))
+
+                    cname = "slide"
+                    if slide_path.type == 4:
+                        cname = "break"
+                    elif noteset.is_slide_each:
+                        cname = "each"
+
+                    if slide_path.segments[-1].slide_type == 11:
+                        _render_wifi(memory, batch, layers, slide_path, cname, elapsed_since_hit, passed_t, percentage_of_way_to_ring)
+                        continue
+
+                    segment_data, total_length = _build_slide_segment_data(slide_path)
+                    if len(segment_data) == 0:
+                        continue
                     step_size = _get_slide_step_size(total_length, slidestep=settings['slide_step_distance'])
                     arrow_t = max(0.0, step_size)
 
@@ -687,11 +723,6 @@ def render(time, chart: Chart, overrides=None):
                         if arrow_t > passed_t + 1e-6:
                             sample = _sample_slide_path(segment_data, total_length, min(arrow_t, 1.0))
                             if sample is not None:
-                                cname = "slide"
-                                if slide_path.type == 4:
-                                    cname = "break"
-                                elif noteset.is_slide_each:
-                                    cname = "each"
                                 for sample_pos, sample_rot in sample:
                                     world_pos = trig.vec_add(sample_pos, CENTER)
                                     _draw_slide_triangle(memory, batch, world_pos, sample_rot, color=cname, alpha=percentage_of_way_to_ring, group=layers.next(LAYER_SLIDE))
@@ -702,44 +733,8 @@ def render(time, chart: Chart, overrides=None):
                         if sample is not None:
                             for sample_pos, sample_rot in sample:
                                 world_pos = trig.vec_add(sample_pos, CENTER)
-                                cname = "slide"
-                                if slide_path.type == 4:
-                                    cname = "break"
-                                elif noteset.is_slide_each:
-                                    cname = "each"
                                 scale = _clamp01(elapsed_since_hit / slide_path.delay) * 1.5
                                 _draw_tracer_star(memory, batch, world_pos, color=cname, rot=sample_rot, scale=scale, group=layers.next(LAYER_TRACER))
-
-                    if slide_path.segments[-1].slide_type == 11: #fan
-                        current_slide = math.ceil(passed_t * len(slide_path.segments)) - 1
-                        fanprog = _clamp01((passed_t * len(slide_path.segments)) - (len(slide_path.segments) - 1))
-                        startverts = []
-                        fanstart = GOAL_POSITIONS[slide_path.segments[-1].vertices[0].index]
-                        if current_slide < (len(slide_path.segments) - 1): # not fan
-                            startverts.append(fanstart)
-                            startverts.append(fanstart)
-                            startverts.append(fanstart)
-                        else:
-                            startverts.append(trig.vec_lerp(fanstart, GOAL_POSITIONS[(slide_path.segments[-1].vertices[1].index + 1) % 8], fanprog))
-                            startverts.append(trig.vec_lerp(fanstart, GOAL_POSITIONS[slide_path.segments[-1].vertices[1].index], fanprog))
-                            startverts.append(trig.vec_lerp(fanstart, GOAL_POSITIONS[slide_path.segments[-1].vertices[1].index - 1], fanprog))
-
-                        startverts.append(GOAL_POSITIONS[slide_path.segments[-1].vertices[1].index - 1])
-                        startverts.append(GOAL_POSITIONS[slide_path.segments[-1].vertices[1].index])
-                        startverts.append(GOAL_POSITIONS[(slide_path.segments[-1].vertices[1].index + 1) % 8])
-                        
-                        cname = "slide"
-                        if slide_path.type == 4:
-                            cname = "break"
-                        elif len(note.slide_path) >= 2:
-                            cname = "each"
-                        
-                        memory.append(pyglet.shapes.Polygon(
-                            *startverts,
-                            color=(*COLORS[cname],100),
-                            batch=batch, 
-                            group=layers.next(LAYER_SLIDE)
-                        ))
                 continue
 
             note_state = get_note_visual_state(time, noteset.time, g_pos, noteset.time, time_to_spawn=settings['time_from_spawn_to_ring'], circle_rad=settings['circle_radius'], grow_percent=settings['grow_percentage'], lurch=settings['note_lurch'], tempo_map=tempo_map)
@@ -780,7 +775,7 @@ def main(chtxt, overrides=None):
     return "output.mp4"
 # TX = ",4h[4:1]pp5b[4:1],,"
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
-TX = "1-5[8:1],2-6[8:1],3m-7[8:1],4-8[8:1]/5-1[8:1],6-2[8:1]b,7b-3b[8:1],8b-4[8:1]*-2[8:1]b"
+TX = "1w5[8:1],,1w4[8:1],,1w3[8:1],,1w2[8:1],,1w1[8:1],,"
 # TX = "1h[8:1],2h[8:1],3h[8:1],4h[8:1]/5h[8:1],6bh[8:1],7h,8h,1mh[8:1]"
 # TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
 
