@@ -440,10 +440,27 @@ def _draw_touch_triangle(memory, batch, pos: tuple[float, float], rot: float, co
     touch.scale = const_settings["sprite_scale"]
     memory.append(touch)
 
+TOUCH_STAR={"slide" : pyglet.image.load(TOUCH_DIR + "touch_star.png"),
+    "each" : pyglet.image.load(TOUCH_DIR + "touch_star_each.png"),
+    "break" : pyglet.image.load(TOUCH_DIR + "touch_star_break.png"),
+    "mine" : pyglet.image.load(TOUCH_DIR + "touch_star_mine.png")}
+for _, i in TOUCH_STAR.items():
+    i.anchor_x = i.width // 2
+    i.anchor_y = 37
+
+def _draw_touch_slide(memory, batch, pos: tuple[float, float], rot: float, color=COLORS["slide"], group=None):
+    key = next((k for k, v in COLORS.items() if v == color[:3]), "slide") #convert color tuple to color cname
+    touch = pyglet.sprite.Sprite(TOUCH_STAR[key], x=pos[0], y= pos[1], batch=batch, group=group)
+    touch.rotation = -(math.degrees(rot)+90) - 180
+    touch.opacity = color[3] if len(color) == 4 else 255
+    touch.scale = const_settings["sprite_scale"]*0.45
+    memory.append(touch)
+
 TOUCH_POINT={"touch" : pyglet.image.load(TOUCH_DIR + "touch_point.png"),
     "each" : pyglet.image.load(TOUCH_DIR + "touch_point_each.png"),
     "break" : pyglet.image.load(TOUCH_DIR + "touch_point_break.png"),
-    "mine" : pyglet.image.load(TOUCH_DIR + "touch_point_mine.png")}
+    "mine" : pyglet.image.load(TOUCH_DIR + "touch_point_mine.png"),
+    "slide" : pyglet.image.load(TOUCH_DIR + "touch_point.png")}
 for _, i in TOUCH_POINT.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
@@ -566,7 +583,7 @@ def render(time, chart: Chart, overrides=None):
             DO_TOUCH_SLIDE_EXCEPTION = False
             if TESTING:
                 print(note)
-            if (note.type == 1 or ((note.type == 2 or note.type == 3) and note.location.group != 0)) and (time <= (noteset.time + note.length)): #touch
+            if (note.type == 1 or ((note.type == 2 or note.type == 3 or note.type == 4) and note.location.group != 0)) and (time <= (noteset.time + note.length)): #touch
                 touch_point_group = layers.next(LAYER_TOUCH)   # created first, so on top
                 touch_group = layers.next(LAYER_TOUCH)
                 tloc = get_touch_note_loc(note)
@@ -575,6 +592,8 @@ def render(time, chart: Chart, overrides=None):
                 percent = (max(tpercent - 0.5, 0)*2) ** 2
                 if percent > 1:
                     percent = 1
+                _draw_touch_point(memory, batch, tloc, color=color, group=touch_point_group)
+
                 if note.length > 0: #touch hold ring
                     # Calculate hold progress for fill circle
                     hold_duration = hold_end_time - noteset.time
@@ -626,49 +645,14 @@ def render(time, chart: Chart, overrides=None):
                     DO_TOUCH_SLIDE_EXCEPTION = True
                     for edge_idx in range(5): # pentagon
                         angle = (edge_idx / 5) * math.pi * 2
+                        angle += math.radians(67.5 - 45 * note.location.index)
+                        if note.location.group >= 4:
+                            angle += math.radians(22.5)
                         offset = (math.cos(angle) * settings['touch_base_separation'], math.sin(angle) * settings['touch_base_separation'])
                         tip = trig.vec_lerp(trig.vec_add(tloc, offset), tloc, percent)
-                        perp_angle = angle + math.pi / 2
-                        perp_offset = (math.cos(perp_angle) * settings['touch_base_separation'], math.sin(perp_angle) * settings['touch_base_separation'])
-                        # angled away by TOUCHSLIDE_ANGLE_SEP
-                        left_base = trig.vec_add(tip, trig.vec_add(trig.vec_mul(offset, math.cos(settings['touchslide_angle_sep'])) , trig.vec_mul(perp_offset, math.sin(settings['touchslide_angle_sep']))))
-                        right_base = trig.vec_add(tip, trig.vec_sub(trig.vec_mul(offset, math.cos(settings['touchslide_angle_sep'])) , trig.vec_mul(perp_offset, math.sin(settings['touchslide_angle_sep']))))
                         if percent == 0:
                             color= set_alpha_color(color, tpercent*2) #type: ignore
-                        memory.append(
-                            pyglet.shapes.Line(
-                                tip[0],
-                                tip[1],
-                                left_base[0],
-                                left_base[1],
-                                color=color,
-                                thickness=2,
-                                batch=batch,
-                            )
-                        )
-                        memory.append(
-                            pyglet.shapes.Line(
-                                tip[0],
-                                tip[1],
-                                right_base[0],
-                                right_base[1],
-                                color=color,
-                                thickness=2,
-                                batch=batch,
-                            )
-                        )
-                        memory.append(
-                            pyglet.shapes.Line(
-                                left_base[0],
-                                left_base[1],
-                                right_base[0],
-                                right_base[1],
-                                color=color,
-                                thickness=2,
-                                batch=batch,
-                            )
-                        )
-        
+                        _draw_touch_slide(memory, batch, tip, angle, color, touch_group)        
                     
                 
             if (note.type == 2 or (note.length > 0)) and note.location.group == 0 and not DO_TOUCH_SLIDE_EXCEPTION : #hold
