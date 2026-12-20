@@ -24,15 +24,15 @@ def HEXTOTUPLE(h) -> tuple[int, int, int]:
 RES = 350
 HRES = RES // 2
 HEIGHT, WIDTH = RES, RES
-COLORS = {
-    "note": HEXTOTUPLE("FF62C1"),
-    "each": HEXTOTUPLE("FFE100"),
-    "slide": HEXTOTUPLE("06CDFB"),
-    "touch": HEXTOTUPLE("5CDCF8"),
-    "break": HEXTOTUPLE("E16005"),
-    "holdline": HEXTOTUPLE("73FC66"),
-    "mine": HEXTOTUPLE("4140BC"),
-}
+# COLORS = {
+#     "note": HEXTOTUPLE("FF62C1"),
+#     "each": HEXTOTUPLE("FFE100"),
+#     "slide": HEXTOTUPLE("06CDFB"),
+#     "touch": HEXTOTUPLE("5CDCF8"),
+#     "break": HEXTOTUPLE("E16005"),
+#     "holdline": HEXTOTUPLE("73FC66"),
+#     "mine": HEXTOTUPLE("4140BC"),
+# }
 LAYER_SLIDE, LAYER_TRACER, LAYER_TAP, LAYER_HOLD, LAYER_TOUCH = 1, 2, 3, 4, 5
 LAYER_SPAN = 1_000_000
 
@@ -254,20 +254,17 @@ def hue_rotate(color: tuple[int, int, int, int], angle: float) -> tuple[int, int
 
 def get_note_color(note, noteset):
     if note.style & Note_Style.Mine:
-        return COLORS["mine"]
+        return "mine"
     if note.type == 4:
-        return COLORS["break"]
+        return "break"
     if noteset.is_each:
-        return COLORS["each"]
+        return "each"
     if note.type == 3 or len(note.slide_path) > 0:
-        return COLORS["slide"]
+        return "slide"
     if note.type == 1 or note.location.group != 0:
-        return COLORS["touch"]
-    return COLORS["note"]
+        return "touch"
+    return "note"
 
-
-def set_alpha_color(color: tuple[int, int, int], alpha: float) -> tuple[int, int, int, int]:
-    return (color[0], color[1], color[2], int(alpha * 255))
 
 def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
@@ -403,9 +400,8 @@ for _, i in (*STAR.items(), *STAR_DOUBLE.items()):
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
 
-def _draw_star(memory, batch, pos: tuple[float, float], color=COLORS["slide"], index=0, scale=1.0, double=False, group=None):
-    key = next((k for k, v in COLORS.items() if v == color), "slide") #convert color tuple to color cname
-    star = pyglet.sprite.Sprite((STAR_DOUBLE if double else STAR)[key], x=pos[0], y= pos[1], batch=batch, group=group)
+def _draw_star(memory, batch, pos: tuple[float, float], color="slide", index=0, scale=1.0, double=False, group=None):
+    star = pyglet.sprite.Sprite((STAR_DOUBLE if double else STAR)[color], x=pos[0], y= pos[1], batch=batch, group=group)
     star.rotation = 22.5 + index * 45
     star.scale = const_settings["sprite_scale"]*scale
     memory.append(star)
@@ -429,14 +425,14 @@ for _, i in TOUCH.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height - 17
 
-def _draw_touch_triangle(memory, batch, pos: tuple[float, float], rot: float, color=COLORS["touch"], group=None, hold_index=None):
+def _draw_touch_triangle(memory, batch, pos: tuple[float, float], rot: float, color="touch", alpha=0, group=None, hold_index=None):
     if hold_index is not None:
         key = f"hold{hold_index}"
     else:
-        key = next((k for k, v in COLORS.items() if v == color[:3]), "touch") #convert color tuple to color cname
+        key = color
     touch = pyglet.sprite.Sprite(TOUCH[key], x=pos[0], y= pos[1], batch=batch, group=group)
     touch.rotation = -(math.degrees(rot)+90)
-    touch.opacity = color[3] if len(color) == 4 else 255
+    touch.opacity = int(alpha*255)
     touch.scale = const_settings["sprite_scale"]
     memory.append(touch)
 
@@ -448,11 +444,10 @@ for _, i in TOUCH_STAR.items():
     i.anchor_x = i.width // 2
     i.anchor_y = 37
 
-def _draw_touch_slide(memory, batch, pos: tuple[float, float], rot: float, color=COLORS["slide"], group=None):
-    key = next((k for k, v in COLORS.items() if v == color[:3]), "slide") #convert color tuple to color cname
-    touch = pyglet.sprite.Sprite(TOUCH_STAR[key], x=pos[0], y= pos[1], batch=batch, group=group)
+def _draw_touch_slide(memory, batch, pos: tuple[float, float], rot: float, color="slide", alpha=0, group=None):
+    touch = pyglet.sprite.Sprite(TOUCH_STAR[color], x=pos[0], y= pos[1], batch=batch, group=group)
     touch.rotation = -(math.degrees(rot)+90) - 180
-    touch.opacity = color[3] if len(color) == 4 else 255
+    touch.opacity = int(alpha*255)
     touch.scale = const_settings["sprite_scale"]*0.45
     memory.append(touch)
 
@@ -465,9 +460,8 @@ for _, i in TOUCH_POINT.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
 
-def _draw_touch_point(memory, batch, pos: tuple[float, float], color=COLORS["touch"], group=None):
-    key = next((k for k, v in COLORS.items() if v == color), "touch") #convert color tuple to color cname
-    point = pyglet.sprite.Sprite(TOUCH_POINT[key], x=pos[0], y= pos[1], batch=batch, group=group)
+def _draw_touch_point(memory, batch, pos: tuple[float, float], color="touch", group=None):
+    point = pyglet.sprite.Sprite(TOUCH_POINT[color], x=pos[0], y= pos[1], batch=batch, group=group)
     point.scale = const_settings["sprite_scale"]
     memory.append(point)
 
@@ -480,9 +474,8 @@ for _, i in TAP.items():
     i.anchor_x = i.width // 2
     i.anchor_y = i.height // 2
 
-def _draw_tap(memory, batch, pos: tuple[float, float], color=COLORS["note"], index=0, scale = 1.0, group=None):
-    key = next((k for k, v in COLORS.items() if v == color), "note") #convert color tuple to color cname
-    tap = pyglet.sprite.Sprite(TAP[key], x=pos[0], y= pos[1], batch=batch, group=group)
+def _draw_tap(memory, batch, pos: tuple[float, float], color="note", index=0, scale = 1.0, group=None):
+    tap = pyglet.sprite.Sprite(TAP[color], x=pos[0], y= pos[1], batch=batch, group=group)
     tap.rotation = 22.5 + index * 45
     tap.scale = const_settings["sprite_scale"]*scale
     memory.append(tap)
@@ -512,9 +505,8 @@ HOLD = {"note" : _slice_hold(pyglet.image.load(HOLD_DIR + "hold.png")), #im hati
     "break" : _slice_hold(pyglet.image.load(HOLD_DIR + "hold_break.png")),
     "mine" : _slice_hold(pyglet.image.load(HOLD_DIR + "hold_mine.png"))}
 
-def _draw_hold(memory, batch, start_pos, end_pos, color=COLORS["note"], index=0, scale = 1.0, group=None):
-    key = next((k for k, v in COLORS.items() if v == color), "note")
-    parts = HOLD[key]
+def _draw_hold(memory, batch, start_pos, end_pos, color="note", index=0, scale = 1.0, group=None):
+    parts = HOLD[color]
     dx, dy = start_pos[0] - end_pos[0], start_pos[1] - end_pos[1]
     length = math.hypot(dx, dy)
     rotation = 22.5 + index * 45
@@ -626,7 +618,6 @@ def render(time, chart: Chart, overrides=None):
                             )
                     
                 if len(note.slide_path) == 0: #normal touch
-                    _draw_touch_point(memory, batch, tloc, color=color, group=touch_point_group)
                     for edge_idx in range(4):
                         angle = -(edge_idx / 4) * math.pi * 2
                         if note.length > 0:
@@ -635,10 +626,11 @@ def render(time, chart: Chart, overrides=None):
                         # Interpolate tip from spawn position to tloc based on percent
                         tip = trig.vec_lerp(trig.vec_add(tloc, offset), tloc, percent)
                         # Base vertices perpendicular to offset direction
+                        alpha = 1
                         if percent == 0:
-                            color= set_alpha_color(color, tpercent*2) #type: ignore
+                            alpha = tpercent*2
                         # Draw touch
-                        _draw_touch_triangle(memory, batch, tip, angle, color=color, group=touch_group, hold_index=edge_idx if note.length > 0 else None)
+                        _draw_touch_triangle(memory, batch, tip, angle, color=color, alpha=alpha, group=touch_group, hold_index=edge_idx if note.length > 0 else None)
                     continue 
                 else: #touch slide
                     # print("slide touch", note.slide_path)
@@ -650,9 +642,10 @@ def render(time, chart: Chart, overrides=None):
                             angle += math.radians(22.5)
                         offset = (math.cos(angle) * settings['touch_base_separation'], math.sin(angle) * settings['touch_base_separation'])
                         tip = trig.vec_lerp(trig.vec_add(tloc, offset), tloc, percent)
+                        alpha = 1
                         if percent == 0:
-                            color= set_alpha_color(color, tpercent*2) #type: ignore
-                        _draw_touch_slide(memory, batch, tip, angle, color, touch_group)        
+                            alpha = tpercent*2
+                        _draw_touch_slide(memory, batch, tip, angle, color, alpha,  touch_group)        
                     
                 
             if (note.type == 2 or (note.length > 0)) and note.location.group == 0 and not DO_TOUCH_SLIDE_EXCEPTION : #hold
@@ -717,7 +710,10 @@ def render(time, chart: Chart, overrides=None):
                         if sample is not None:
                             for sample_pos, sample_rot in sample:
                                 world_pos = trig.vec_add(sample_pos, CENTER)
-                                scale = _clamp01(elapsed_since_hit / slide_path.delay) * 1.5
+                                if slide_path.delay <= 0:
+                                    scale = 1.5
+                                else:
+                                    scale = _clamp01(elapsed_since_hit / slide_path.delay) * 1.5
                                 _draw_tracer_star(memory, batch, world_pos, color=cname, rot=sample_rot, scale=scale, group=layers.next(LAYER_TRACER))
                 continue
 
@@ -759,7 +755,7 @@ def main(chtxt, overrides=None):
     return "output.mp4"
 # TX = ",4h[4:1]pp5b[4:1],,"
 # TX = "1p1[8:1],1p2[8:1],1p3[8:1],1p4[8:1],1p5[8:1],1p6[8:1],1p7[8:1],1p8[8:1]"
-TX = "1w5[8:1],,1w4[8:1],,1w3[8:1],,1w2[8:1],,1w1[8:1],,"
+TX = "1w5[8:1],,A2,,3,,4h[8:1],,A5-A1[8:1],,"
 # TX = "1h[8:1],2h[8:1],3h[8:1],4h[8:1]/5h[8:1],6bh[8:1],7h,8h,1mh[8:1]"
 # TX = "1-5[8:1]/8,2-7[8:1]/3-6[8:1], 4-8[8:1]/5-1[60#8:1],6-1[8:1]*-8[8:1],2-6[8:1]*-4b[8:1],3b-7[8:1]*-7[8:1],4-1[8:1]`5-8[8:1],2-4[8:1]*-6[8:1]/7-5[8:1]*-3[8:1]"
 
